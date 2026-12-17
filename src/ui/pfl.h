@@ -19,7 +19,7 @@ typedef struct {
     int L, R;
 } In;
 
-enum { OV_NONE = 0, OV_CHAN, OV_MENU, OV_FILES, OV_KB, OV_SYRUM, OV_HELP, OV_CHORD, OV_GB, OV_SETTINGS, OV_THEME, OV_PATMENU, OV_COLOUR, OV_USB, OV_AUTOTGT, OV_AUTO };
+enum { OV_NONE = 0, OV_CHAN, OV_MENU, OV_FILES, OV_KB, OV_SYRUM, OV_HELP, OV_CHORD, OV_GB, OV_SETTINGS, OV_THEME, OV_PATMENU, OV_COLOUR, OV_USB, OV_AUTOTGT, OV_AUTO, OV_EXPORT };
 enum { COL_CHANNEL = 0, COL_PATTERN, COL_TRACK };
 
 #define TB_H 22
@@ -97,6 +97,7 @@ void act_new_project(App *a);
 void act_save(App *a, int asNew);
 void act_open(App *a, const char *file);
 void act_export(App *a, int song);
+void act_export_mp3(App *a, int song, int bitrate);
 void act_project_changed(App *a, const char *msg);
 void act_channel_delete(App *a, int ch);
 void act_channel_dup(App *a, int ch);
@@ -210,6 +211,9 @@ void auto_input(App *a, In *in);
 void usb_open(App *a);
 void usb_draw(App *a, Surf *s);
 void usb_input(App *a, In *in);
+void export_open(App *a);
+void export_draw(App *a, Surf *s);
+void export_input(App *a, In *in);
 void browser_usb_begin(void);
 int browser_usb_end(void);
 void patmenu_open(App *a);

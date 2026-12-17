@@ -203,6 +203,11 @@ static void draw_hints(App *a, Surf *s)
         ui_hints(s, ub, 1);
         return;
     }
+    if (a->overlay == OV_EXPORT) {
+        static const char *const ex[] = { "\x1E""pick", "\x1F""change", "\x0E""select", "\x1D""export", "\x0F""back" };
+        ui_hints(s, ex, 5);
+        return;
+    }
     if (a->overlay == OV_PATMENU) {
         static const char *const pm[] = { "\x1E""pick", "\x0E""ok", "\x0F""close" };
         ui_hints(s, pm, 3);
@@ -286,6 +291,7 @@ static void draw_all(App *a)
     case OV_PATMENU: patmenu_draw(a, s); break;
     case OV_COLOUR: colour_draw(a, s); break;
     case OV_USB: usb_draw(a, s); break;
+    case OV_EXPORT: export_draw(a, s); break;
     case OV_AUTOTGT: autotgt_draw(a, s); break;
     case OV_AUTO: auto_draw(a, s); break;
     default: break;
@@ -413,6 +419,7 @@ static void handle(App *a, In *in)
     case OV_PATMENU: patmenu_input(a, in); return;
     case OV_COLOUR: colour_input(a, in); return;
     case OV_USB: usb_input(a, in); return;
+    case OV_EXPORT: export_input(a, in); return;
     case OV_AUTOTGT: autotgt_input(a, in); return;
     case OV_AUTO: auto_input(a, in); return;
     default: break;

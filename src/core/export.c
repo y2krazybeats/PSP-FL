@@ -1,10 +1,12 @@
 #include "export.h"
+#include "layer3.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static Mixer s_em;
 static Project s_ep;
+static char s_vbuf[65536];
 
 static void put16(uint8_t *b, uint16_t v)
 {
@@ -66,7 +68,6 @@ int export_wav(const Project *p, const Mixer *live, const char *path, int songMo
     char tmp[DSFL_PATH_MAX + 8];
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
     FILE *f = fopen(tmp, "wb");
-    static char s_vbuf[65536];
     if (f) setvbuf(f, s_vbuf, _IOFBF, sizeof(s_vbuf));
     if (!f) {
         mixer_free(&s_em);
@@ -100,6 +101,147 @@ int export_wav(const Project *p, const Mixer *live, const char *path, int songMo
         }
     }
     mixer_ext_return(owner);
+    if (fclose(f) != 0) ok = 0;
+    mixer_free(&s_em);
+    if (!ok) {
+        remove(tmp);
+        snprintf(err, errLen, "Write failed (SD full?)");
+        return 0;
+    }
+    remove(path);
+    if (rename(tmp, path) != 0) {
+        remove(tmp);
+        snprintf(err, errLen, "Rename failed");
+        return 0;
+    }
+    return 1;
+}
+
+int export_mp3_bitrate(uint32_t rate, int bitrate)
+{
+    if (shine_check_config((int)rate, bitrate) >= 0) return bitrate;
+    if (rate < 32000 && bitrate > 160 && shine_check_config((int)rate, 160) >= 0) return 160;
+    return 128;
+}
+
+int export_mp3(const Project *p, const Mixer *live, const char *path, int songMode, int bitrate, ExportProgress cb, void *user, char *err, int errLen)
+{
+    s_ep = *p;
+    s_ep.songMode = (uint8_t)(songMode ? 1 : 0);
+    s_ep.metro = 0;
+    int bars = songMode ? engine_song_bars(&s_ep) : 0;
+    if (songMode && bars == 0) {
+        snprintf(err, errLen, "Playlist is empty");
+        return 0;
+    }
+
+    int effBitrate = export_mp3_bitrate(live->rate, bitrate);
+    if (shine_check_config((int)live->rate, effBitrate) < 0) {
+        snprintf(err, errLen, "Unsupported sample rate");
+        return 0;
+    }
+
+    mixer_init(&s_em, live->rate);
+    if (!s_em.dlyLen) {
+        snprintf(err, errLen, "Out of memory");
+        return 0;
+    }
+    MixSample keepMetro = s_em.slot[MIX_METRO];
+    memcpy(s_em.slot, live->slot, sizeof(s_em.slot));
+    s_em.slot[MIX_METRO] = keepMetro;
+    memcpy(s_em.zone, live->zone, sizeof(s_em.zone));
+    memcpy(s_em.zoneCount, live->zoneCount, sizeof(s_em.zoneCount));
+    mixer_set_clipper(&s_em, s_ep.clipThresh, s_ep.clipPost);
+    s_em.masterQ8 = live->masterQ8;
+
+    shine_config_t cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    shine_set_config_mpeg_defaults(&cfg.mpeg);
+    cfg.wave.channels = PCM_STEREO;
+    cfg.wave.samplerate = (int)live->rate;
+    cfg.mpeg.mode = STEREO;
+    cfg.mpeg.bitr = effBitrate;
+
+    shine_t enc = shine_initialise(&cfg);
+    if (!enc) {
+        mixer_free(&s_em);
+        snprintf(err, errLen, "Out of memory");
+        return 0;
+    }
+
+    uint64_t tickQ16 = ((uint64_t)live->rate * 60u << 16) / ((uint64_t)engine_clamp_bpm(s_ep.bpm) * 96u);
+    uint32_t ticks = songMode ? (uint32_t)(bars + 2) * DSFL_TICKS_PER_BAR : (uint32_t)s_ep.pat[s_ep.curPat].lenSteps * DSFL_TICKS_PER_STEP;
+    uint32_t loopFrames = (uint32_t)((ticks * tickQ16) >> 16);
+    uint32_t skip = songMode ? 0 : loopFrames;
+    uint32_t total = loopFrames;
+
+    char tmp[DSFL_PATH_MAX + 8];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    FILE *f = fopen(tmp, "wb");
+    if (f) setvbuf(f, s_vbuf, _IOFBF, sizeof(s_vbuf));
+    if (!f) {
+        shine_close(enc);
+        mixer_free(&s_em);
+        snprintf(err, errLen, "Can't write to SD");
+        return 0;
+    }
+
+    Transport t;
+    transport_start(&t);
+    mixer_start_transport(&s_em);
+    const void *owner = mixer_ext_borrow(&s_em);
+    enum { BLK = 2048 };
+    static int16_t buf[BLK * 2];
+    static int16_t mp3In[SHINE_MAX_SAMPLES * 2];
+    int sp = shine_samples_per_pass(enc);
+    int fill = 0, ok = 1;
+    uint32_t done = 0, all = skip + total;
+    int lastPct = -1;
+
+    while (ok && done < all) {
+        uint32_t n = all - done < BLK ? all - done : BLK;
+        mixer_render(&s_em, &s_ep, &t, buf, n);
+        if (done + n > skip) {
+            uint32_t from = done >= skip ? 0 : skip - done;
+            uint32_t avail = n - from;
+            const int16_t *src = buf + from * 2;
+            while (ok && avail > 0) {
+                uint32_t take = (uint32_t)(sp - fill);
+                if (take > avail) take = avail;
+                memcpy(mp3In + fill * 2, src, take * 4);
+                fill += (int)take;
+                src += take * 2;
+                avail -= take;
+                if (fill == sp) {
+                    int written = 0;
+                    unsigned char *out = shine_encode_buffer_interleaved(enc, mp3In, &written);
+                    if (written > 0 && fwrite(out, 1, (size_t)written, f) != (size_t)written) ok = 0;
+                    fill = 0;
+                }
+            }
+        }
+        done += n;
+        int pct = (int)((uint64_t)done * 100 / all);
+        if (cb && pct != lastPct) {
+            cb(pct, user);
+            lastPct = pct;
+        }
+    }
+
+    if (ok && fill > 0) {
+        memset(mp3In + fill * 2, 0, (size_t)(sp - fill) * 4);
+        int written = 0;
+        unsigned char *out = shine_encode_buffer_interleaved(enc, mp3In, &written);
+        if (written > 0 && fwrite(out, 1, (size_t)written, f) != (size_t)written) ok = 0;
+    }
+    if (ok) {
+        int written = 0;
+        unsigned char *out = shine_flush(enc, &written);
+        if (written > 0 && fwrite(out, 1, (size_t)written, f) != (size_t)written) ok = 0;
+    }
+
+    mixer_ext_return(owner);
+    shine_close(enc);
     if (fclose(f) != 0) ok = 0;
     mixer_free(&s_em);
     if (!ok) {
@@ -224,7 +366,6 @@ int wav_write_mono16(const char *path, const int16_t *d, uint32_t frames, uint32
     char tmp[DSFL_PATH_MAX + 8];
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
     FILE *f = fopen(tmp, "wb");
-    static char s_vbuf[65536];
     if (f) setvbuf(f, s_vbuf, _IOFBF, sizeof(s_vbuf));
     if (!f) return 0;
     int ok = fwrite(h, 1, 44, f) == 44 && fwrite(d, 2, frames, f) == frames;

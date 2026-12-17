@@ -498,14 +498,16 @@ void act_open(App *a, const char *file)
     act_project_changed(a, r == PRJ_LOADED_BACKUP ? "Opened backup copy" : "Opened");
 }
 
+static const char *s_expTitle = "Exporting WAV";
+static int s_expDimmed;
+
 static void export_progress(int pct, void *u)
 {
     App *a = (App *)u;
     Surf *s = &a->s;
-    static int dimmed;
-    if (pct == 0 || !dimmed) gfx_blend(s, 0, 0, GW, GH, HEXC(0x000000), 6), dimmed = 1;
-    if (pct >= 100) dimmed = 0;
-    ui_dialog(s, 140, 104, 200, 58, "Exporting WAV");
+    if (pct == 0 || !s_expDimmed) gfx_blend(s, 0, 0, GW, GH, HEXC(0x000000), 6), s_expDimmed = 1;
+    if (pct >= 100) s_expDimmed = 0;
+    ui_dialog(s, 140, 104, 200, 58, s_expTitle);
     gfx_fill(s, 152, 128, 176, 10, C_LCD);
     gfx_fill(s, 152, 128, pct * 176 / 100, 10, C_ACCENT);
     char b[8];
@@ -514,7 +516,7 @@ static void export_progress(int pct, void *u)
     ui_present(s->px);
 }
 
-void act_export(App *a, int song)
+static void do_export(App *a, int song, int mp3, int bitrate)
 {
     if (!storage_ok()) {
         app_status(a, "No Memory Stick - can't export");
@@ -523,22 +525,31 @@ void act_export(App *a, int song)
     audio_stop();
     char base[16], path[DSFL_PATH_MAX + 16], err[48];
     safe_base(song ? (a->proj.name[0] ? a->proj.name : "song") : a->proj.pat[a->proj.curPat].name, base, sizeof(base));
+    const char *ext = mp3 ? "mp3" : "wav";
     for (int n = 1; n < 100; n++) {
-        snprintf(path, sizeof(path), "%s/exports/%s_%02d.wav", storage_root(), base, n);
+        snprintf(path, sizeof(path), "%s/exports/%s_%02d.%s", storage_root(), base, n, ext);
         FILE *f = fopen(path, "rb");
         if (!f) break;
         fclose(f);
     }
+    s_expTitle = mp3 ? "Exporting MP3" : "Exporting WAV";
+    s_expDimmed = 0;
     int keep = a->proj.songMode;
     a->proj.songMode = (uint8_t)song;
-    int ok = audio_export(path, song, export_progress, a, err, sizeof(err));
+    int ok = mp3 ? audio_export_mp3(path, song, bitrate, export_progress, a, err, sizeof(err))
+                 : audio_export(path, song, export_progress, a, err, sizeof(err));
     a->proj.songMode = (uint8_t)keep;
+    s_expDimmed = 0;
     char msg[72];
     const char *bn = strrchr(path, '/');
     if (ok) storage_changed(), snprintf(msg, sizeof(msg), "Exported exports/%s", bn ? bn + 1 : path);
     else snprintf(msg, sizeof(msg), "Export failed: %s", err);
     app_status(a, msg);
 }
+
+void act_export(App *a, int song) { do_export(a, song, 0, 0); }
+
+void act_export_mp3(App *a, int song, int bitrate) { do_export(a, song, 1, bitrate); }
 
 void act_channel_delete(App *a, int ch)
 {

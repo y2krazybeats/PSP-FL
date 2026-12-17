@@ -7,6 +7,8 @@
 typedef void (*ExportProgress)(int percent, void *user);
 
 int export_wav(const Project *p, const Mixer *live, const char *path, int songMode, ExportProgress cb, void *user, char *err, int errLen);
+int export_mp3(const Project *p, const Mixer *live, const char *path, int songMode, int bitrate, ExportProgress cb, void *user, char *err, int errLen);
+int export_mp3_bitrate(uint32_t rate, int bitrate);
 
 uint32_t bounce_render(const Project *p, const Mixer *live, int ch, const int *pats, int npats, int16_t **out, uint32_t *segStart,
         ExportProgress cb, void *user, char *err, int errLen);

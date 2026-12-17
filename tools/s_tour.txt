@@ -250,7 +250,6 @@ tap down
 tap down
 tap down
 tap down
-tap down
 tap x
 wait 3
 shot 37_midi
@@ -276,12 +275,20 @@ tap down
 tap down
 tap down
 tap x
+wait 3
+shot 40a_export_wav
+tap down
+tap right
+wait 3
+tap down
+wait 3
+shot 40b_export_mp3
+tap start
 wait 10
 shot 40_exported
 # Gross Beat
 tap select
 wait 2
-tap down
 tap down
 tap down
 tap down

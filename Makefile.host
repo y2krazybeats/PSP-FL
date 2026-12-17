@@ -1,7 +1,7 @@
 # PC test build: runs PSP-FL headless from a button script (see tools/run_sim.sh)
 CC ?= gcc
-SRC := $(wildcard src/core/*.c) $(wildcard src/syrum/*.c) $(wildcard src/ui/*.c) src/plat/plat_host.c
-CFLAGS := -std=gnu11 -O1 -g -Wall -Wno-format-truncation -DPFL_AUDIT -Isrc/plat -Isrc/core -Isrc/syrum -Isrc/ui
+SRC := $(wildcard src/core/*.c) $(wildcard src/syrum/*.c) $(wildcard src/mp3/*.c) $(wildcard src/ui/*.c) src/plat/plat_host.c
+CFLAGS := -std=gnu11 -O1 -g -Wall -Wno-format-truncation -DPFL_AUDIT -Isrc/plat -Isrc/core -Isrc/syrum -Isrc/mp3 -Isrc/ui
 pspfl_host: $(SRC) $(wildcard src/*/*.h)
 	$(CC) $(CFLAGS) $(SRC) -lm -o $@
 clean:

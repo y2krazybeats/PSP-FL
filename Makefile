@@ -1,8 +1,8 @@
 # PSP build (pspdev). Produces EBOOT.PBP.
 TARGET = PSPFL
-SRC = $(wildcard src/core/*.c) $(wildcard src/syrum/*.c) $(wildcard src/ui/*.c) src/plat/plat_psp.c
+SRC = $(wildcard src/core/*.c) $(wildcard src/syrum/*.c) $(wildcard src/mp3/*.c) $(wildcard src/ui/*.c) src/plat/plat_psp.c
 OBJS = $(SRC:.c=.o)
-INCDIR = src/plat src/core src/syrum src/ui
+INCDIR = src/plat src/core src/syrum src/mp3 src/ui
 CFLAGS = -O2 -G0 -Wall -Wno-format-truncation -std=gnu11 -mno-check-zero-division $(TESTFLAGS)
 CXXFLAGS = $(CFLAGS)
 ASFLAGS = $(CFLAGS)

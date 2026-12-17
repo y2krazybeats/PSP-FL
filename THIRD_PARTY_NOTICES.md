@@ -10,6 +10,7 @@ ships with, the following third-party pieces. Their full license texts are in `l
 | [PSPSDK](https://github.com/pspdev/pspsdk) | PSP system libraries (graphics, audio, controls, power, USB) and the kubridge import stubs | BSD-3-Clause | `licenses/PSPSDK-BSD.txt` |
 | [newlib](https://github.com/pspdev/newlib) (pspdev port) | C library | newlib licenses (BSD and other permissive licenses) | `licenses/newlib.txt` |
 | [Inter](https://github.com/rsms/inter) | the UI font, rasterised into `src/core/font_data.h`, and the splash and icon lettering | SIL Open Font License 1.1 | `licenses/Inter-OFL-1.1.txt` |
+| [Shine](https://github.com/savonet/shine) (v3.1.1) | fixed-point MP3 encoder for MP3 export (`src/mp3/`) | LGPL-2.0-or-later | `licenses/LGPL-2.0.txt` |
 
 ## Shipped as data (release download only)
 

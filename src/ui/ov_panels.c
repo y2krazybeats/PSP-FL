@@ -10,8 +10,8 @@
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-enum { M_NEW, M_OPEN, M_SAVE, M_SAVEAS, M_SEP1, M_EXPSONG, M_EXPPAT, M_MIDI, M_USB, M_SEP2, M_BPM, M_SWING, M_METRO, M_GB, M_SEP3, M_SETTINGS, M_THEME, M_HELP, M_QUIT, M_N };
-static const char *k_menu[M_N] = { "New song", "Open song...", "Save", "Save as...", "", "Export song as WAV", "Export pattern as WAV",
+enum { M_NEW, M_OPEN, M_SAVE, M_SAVEAS, M_SEP1, M_EXPORT, M_MIDI, M_USB, M_SEP2, M_BPM, M_SWING, M_METRO, M_GB, M_SEP3, M_SETTINGS, M_THEME, M_HELP, M_QUIT, M_N };
+static const char *k_menu[M_N] = { "New song", "Open song...", "Save", "Save as...", "", "Export audio...",
     "Import MIDI...", "USB: add sounds...", "", "Tempo", "Swing", "Metronome", "Gross Beat...", "", "Settings...", "Theme...", "How to use PSP-FL", "Quit" };
 #define MN_X 2
 #define MN_Y (TB_H - 1)
@@ -77,8 +77,7 @@ void menu_input(App *a, In *in)
     case M_OPEN: a->overlay = OV_FILES; a->fileMode = 0; a->ovSel = 0; a->ovScroll = 0; a->ovArg = 0; break;
     case M_MIDI: a->overlay = OV_FILES; a->fileMode = 1; a->ovSel = 0; a->ovScroll = 0; a->ovArg = 0; break;
     case M_NEW: act_new_project(a); a->overlay = OV_NONE; break;
-    case M_EXPSONG: a->overlay = OV_NONE; act_export(a, 1); break;
-    case M_EXPPAT: a->overlay = OV_NONE; act_export(a, 0); break;
+    case M_EXPORT: export_open(a); break;
     case M_METRO: a->proj.metro ^= 1; break;
     case M_GB: gb_open(a); break;
     case M_SETTINGS: settings_open(a); break;
@@ -333,7 +332,7 @@ static const HelpPage k_help[] = {
           { "\x0E", "On / off with the slot you're on" }, { "\x1B", "Edit the curve" }, { "\x06  \x0E", "Move a point,  add one" },
           { "\x13+\x0E", "Delete a point" }, { "\x12+\x06", "Bend the curve" }, { "\x12+\x10", "Playlist: just this bar" } } },
     { "Settings + files", "Saving, exporting and the app itself.",
-        { { "\x1C", "Save, Save as, Open, New, export WAV" }, { "\x1C", "USB: add sounds from a PC (no quitting)" },
+        { { "\x1C", "Save, Save as, Open, New, export WAV / MP3" }, { "\x1C", "USB: add sounds from a PC (no quitting)" },
           { "\x1C", "Settings: buffer, CPU, knobs, stick" }, { "\x1C", "Theme: Classic, Dark, Candy, Game Boy, yours" },
           { "", "Hold L + R at start: default settings" },
           { "", "Songs: PSP/GAME/PSPFL/projects" }, { "", "Exports: PSP/GAME/PSPFL/exports" },
@@ -385,4 +384,87 @@ void help_input(App *a, In *in)
     if (in->rep & (BT_UP | BT_LEFT)) a->ovSel = (a->ovSel + NHELP - 1) % NHELP;
     if (in->rep & (BT_DOWN | BT_RIGHT)) a->ovSel = (a->ovSel + 1) % NHELP;
     if (in->down & (BT_CIR | BT_CRO)) a->overlay = OV_NONE;
+}
+
+#define EX_W 276
+#define EX_H 142
+#define EX_X ((GW - EX_W) / 2)
+#define EX_Y (TB_H + 42)
+#define EX_RH 18
+#define EX_VX (EX_X + 94)
+#define EX_VW (EX_W - 104)
+
+enum { EX_WHAT = 0, EX_FMT, EX_BITR, EX_GO, EX_N };
+static const int k_bitr44[] = { 128, 192, 256, 320 };
+static const int k_bitr22[] = { 64, 96, 128, 160 };
+static int s_expRow, s_expSong, s_expFmt, s_expBitr = 1;
+
+static const int *exp_rates(void) { return audio_rate() < 32000 ? k_bitr22 : k_bitr44; }
+
+void export_open(App *a)
+{
+    s_expSong = engine_song_bars(&a->proj) > 0 ? 1 : 0;
+    s_expRow = 0;
+    a->overlay = OV_EXPORT;
+}
+
+void export_draw(App *a, Surf *s)
+{
+    ui_dialog(s, EX_X, EX_Y, EX_W, EX_H, "Export audio");
+    static const char *const k_lbl[3] = { "Source", "Format", "Bitrate" };
+    int y = EX_Y + TITLE_H + 7;
+    const int *br = exp_rates();
+    for (int i = 0; i < 3; i++, y += EX_RH) {
+        int cur = i == s_expRow;
+        int dim = (i == EX_BITR && !s_expFmt);
+        if (cur) gfx_fill(s, EX_X + 4, y, EX_W - 8, 16, HEXC(0x4A555C));
+        ui_text_box(s, F_SMALL, EX_X + 10, y, 80, 16, k_lbl[i], dim ? HEXC(0x7E8A91) : cur ? HEXC(0xFFC27A) : C_TEXT, AL_L);
+        char v[28], b[36];
+        if (i == EX_WHAT) snprintf(v, sizeof(v), "%s", s_expSong ? "Song" : "Pattern");
+        else if (i == EX_FMT) snprintf(v, sizeof(v), "%s", s_expFmt ? "MP3" : "WAV (16-bit)");
+        else if (s_expFmt) snprintf(v, sizeof(v), "%d kbps", br[s_expBitr]);
+        else snprintf(v, sizeof(v), "Lossless PCM");
+        snprintf(b, sizeof(b), cur ? "\x1A %s \x1B" : "%s", v);
+        ui_lcd(s, EX_VX, y + 1, EX_VW, 14, b, dim ? HEXC(0x7E8A91) : cur ? C_ACCENT : C_LCD_TXT);
+    }
+    gfx_hline(s, EX_X + 8, y + 2, EX_W - 16, C_LINE);
+    char info[64];
+    const char *nm = s_expSong ? (a->proj.name[0] ? a->proj.name : "song") : a->proj.pat[a->proj.curPat].name;
+    snprintf(info, sizeof(info), "exports/%.14s.%s  (%s)", nm, s_expFmt ? "mp3" : "wav", audio_rate() < 32000 ? "22 kHz" : "44.1 kHz");
+    ui_text_box(s, F_SMALL, EX_X + 10, y + 7, EX_W - 20, 14, info, HEXC(0xAEB9C0), AL_C);
+    ui_btn(s, EX_X + 58, y + 28, EX_W - 116, 20, s_expFmt ? "Export MP3" : "Export WAV", 1, s_expRow == EX_GO);
+}
+
+void export_input(App *a, In *in)
+{
+    if (in->down & BT_CIR) {
+        a->overlay = OV_MENU;
+        a->ovSel = M_EXPORT;
+        return;
+    }
+    if (in->rep & BT_UP) {
+        s_expRow = (s_expRow + EX_N - 1) % EX_N;
+        if (s_expRow == EX_BITR && !s_expFmt) s_expRow = EX_FMT;
+    }
+    if (in->rep & BT_DOWN) {
+        s_expRow = (s_expRow + 1) % EX_N;
+        if (s_expRow == EX_BITR && !s_expFmt) s_expRow = EX_GO;
+    }
+    int d = (in->rep & BT_RIGHT) ? 1 : (in->rep & BT_LEFT) ? -1 : 0;
+    if (d && s_expRow == EX_WHAT) s_expSong ^= 1;
+    if (d && s_expRow == EX_FMT) s_expFmt ^= 1;
+    if (d && s_expRow == EX_BITR && s_expFmt) s_expBitr = clampi(s_expBitr + d, 0, 3);
+    int go = (in->down & BT_START) != 0;
+    if (in->down & BT_CRO) {
+        if (s_expRow == EX_WHAT) s_expSong ^= 1;
+        else if (s_expRow == EX_FMT) s_expFmt ^= 1;
+        else if (s_expRow == EX_BITR && s_expFmt) s_expBitr = (s_expBitr + 1) % 4;
+        else go = 1;
+    }
+    if (go) {
+        int song = s_expSong, fmt = s_expFmt, br = exp_rates()[s_expBitr];
+        a->overlay = OV_NONE;
+        if (fmt) act_export_mp3(a, song, br);
+        else act_export(a, song);
+    }
 }
