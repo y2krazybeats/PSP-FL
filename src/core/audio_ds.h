@@ -73,6 +73,7 @@ int audio_bounce(int ch, const char *path, const int *pats, int npats, uint32_t 
         int errLen);
 int audio_export_proj(const Project *p, int solo, const char *path, void (*cb)(int, void *), void *user, char *err, int errLen);
 int audio_export(const char *path, int songMode, void (*cb)(int, void *), void *user, char *err, int errLen);
+int audio_export_mp3(const char *path, int songMode, int bitrate, void (*cb)(int, void *), void *user, char *err, int errLen);
 
 int audio_cpu_percent(void);
 void audio_cpu_split(int *voices, int *fx, int *master);

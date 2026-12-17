@@ -11,6 +11,13 @@
 #include <pspusb.h>
 #include <pspusbstor.h>
 #include <kubridge.h>
+#include <pspnet.h>
+#include <pspnet_inet.h>
+#include <pspnet_apctl.h>
+#include <psputility.h>
+#include <pspwlan.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 #include "plat.h"
 
 PSP_MODULE_INFO("PSP-FL", PSP_MODULE_USER, 1, 0);
@@ -67,6 +74,7 @@ int plat_init(void)
 
 void plat_quit(void)
 {
+    plat_wifi_stop();
     plat_audio_close();
     sceKernelExitGame();
 }
@@ -495,6 +503,207 @@ int plat_usb_state(void)
     if (st & PSP_USB_CONNECTION_ESTABLISHED) return 3;
     if (st & PSP_USB_CABLE_CONNECTED) return 2;
     return 1;
+}
+
+static int s_netInited, s_wifiOn, s_wifiSawConn;
+static volatile int s_wifiErr;
+static int s_wifiSlots[10], s_wifiSlotN;
+static char s_wifiIp[24];
+static uint32_t s_wifiStartUs;
+
+static void apctl_cb(int oldState, int newState, int event, int error, void *arg)
+{
+    (void)oldState; (void)newState; (void)arg;
+    if (event == PSP_NET_APCTL_EVENT_ERROR || error != 0) s_wifiErr = WIFI_ERR_FAIL;
+}
+
+static int net_init_once(void)
+{
+    if (s_netInited) return 0;
+    int r = sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON);
+    if (r < 0 && r != (int)0x80110802) {
+        char m[64];
+        snprintf(m, sizeof(m), "Wi-Fi: net common failed (%08X)", (unsigned)r);
+        plat_log(m);
+        return -1;
+    }
+    r = sceUtilityLoadNetModule(PSP_NET_MODULE_INET);
+    if (r < 0 && r != (int)0x80110802) {
+        char m[64];
+        snprintf(m, sizeof(m), "Wi-Fi: net inet failed (%08X)", (unsigned)r);
+        plat_log(m);
+        return -1;
+    }
+    r = sceNetInit(128 * 1024, 42, 4 * 1024, 42, 4 * 1024);
+    if (r < 0) {
+        char m[64];
+        snprintf(m, sizeof(m), "Wi-Fi: sceNetInit failed (%08X)", (unsigned)r);
+        plat_log(m);
+        return -1;
+    }
+    r = sceNetInetInit();
+    if (r < 0) {
+        char m[64];
+        snprintf(m, sizeof(m), "Wi-Fi: sceNetInetInit failed (%08X)", (unsigned)r);
+        plat_log(m);
+        return -1;
+    }
+    r = sceNetApctlInit(0x8000, 48);
+    if (r < 0) {
+        char m[64];
+        snprintf(m, sizeof(m), "Wi-Fi: sceNetApctlInit failed (%08X)", (unsigned)r);
+        plat_log(m);
+        return -1;
+    }
+    (void)sceNetApctlAddHandler(apctl_cb, NULL);
+    s_netInited = 1;
+    return 0;
+}
+
+int plat_wifi_profiles(char names[][32], int max)
+{
+    s_wifiSlotN = 0;
+    int n = 0;
+    for (int slot = 1; slot <= 10 && s_wifiSlotN < 10; slot++) {
+        if (sceUtilityCheckNetParam(slot) != 0) continue;
+        netData nd;
+        memset(&nd, 0, sizeof(nd));
+        if (sceUtilityGetNetParam(slot, PSP_NETPARAM_NAME, &nd) != 0 || !nd.asString[0])
+            sceUtilityGetNetParam(slot, PSP_NETPARAM_SSID, &nd);
+        s_wifiSlots[s_wifiSlotN++] = slot;
+        if (names && n < max) {
+            if (nd.asString[0]) snprintf(names[n], 32, "%.31s", nd.asString);
+            else snprintf(names[n], 32, "Network %d", slot);
+        }
+        n++;
+    }
+    return max > 0 && n > max ? max : n;
+}
+
+int plat_wifi_start(int profileIdx)
+{
+    plat_wifi_stop();
+    s_wifiErr = 0;
+    s_wifiIp[0] = 0;
+    s_wifiSawConn = 0;
+    if (!sceWlanGetSwitchState()) {
+        s_wifiErr = WIFI_ERR_SWITCH;
+        return WIFI_ERR_SWITCH;
+    }
+    if (s_wifiSlotN == 0) plat_wifi_profiles(NULL, 0);
+    if (s_wifiSlotN == 0 || profileIdx < 0 || profileIdx >= s_wifiSlotN) {
+        s_wifiErr = WIFI_ERR_NOPROFILE;
+        return WIFI_ERR_NOPROFILE;
+    }
+    if (net_init_once() < 0) {
+        s_wifiErr = WIFI_ERR_FAIL;
+        return WIFI_ERR_FAIL;
+    }
+    if (sceNetApctlConnect(s_wifiSlots[profileIdx]) < 0) {
+        s_wifiErr = WIFI_ERR_FAIL;
+        return WIFI_ERR_FAIL;
+    }
+    s_wifiOn = 1;
+    s_wifiStartUs = sceKernelGetSystemTimeLow();
+    return 0;
+}
+
+void plat_wifi_stop(void)
+{
+    if (s_wifiOn && s_netInited) sceNetApctlDisconnect();
+    s_wifiOn = 0;
+    s_wifiSawConn = 0;
+    s_wifiIp[0] = 0;
+}
+
+int plat_wifi_state(void)
+{
+    if (!s_wifiOn) return s_wifiErr ? s_wifiErr : WIFI_OFF;
+    if (!sceWlanGetSwitchState()) {
+        plat_wifi_stop();
+        s_wifiErr = WIFI_ERR_SWITCH;
+        return WIFI_ERR_SWITCH;
+    }
+    if (s_wifiErr < 0) return s_wifiErr;
+    int st = 0;
+    if (sceNetApctlGetState(&st) < 0) {
+        s_wifiErr = WIFI_ERR_FAIL;
+        return WIFI_ERR_FAIL;
+    }
+    if (st == PSP_NET_APCTL_STATE_GOT_IP) {
+        if (!s_wifiIp[0]) {
+            SceNetApctlInfo info;
+            memset(&info, 0, sizeof(info));
+            if (sceNetApctlGetInfo(PSP_NET_APCTL_INFO_IP, &info) == 0)
+                snprintf(s_wifiIp, sizeof(s_wifiIp), "%.15s", info.ip);
+        }
+        return WIFI_READY;
+    }
+    if (st == PSP_NET_APCTL_STATE_DISCONNECTED) {
+        uint32_t elapsed = sceKernelGetSystemTimeLow() - s_wifiStartUs;
+        if (s_wifiSawConn || elapsed > 20000000u) {
+            s_wifiErr = WIFI_ERR_FAIL;
+            return WIFI_ERR_FAIL;
+        }
+    } else {
+        s_wifiSawConn = 1;
+    }
+    return WIFI_CONNECTING;
+}
+
+const char *plat_wifi_ip(void) { return s_wifiIp; }
+
+int plat_tcp_listen(uint16_t port)
+{
+    int fd = sceNetInetSocket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) return -1;
+    int one = 1;
+    sceNetInetSetsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+    struct sockaddr_in sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sin_family = AF_INET;
+    sa.sin_port = htons(port);
+    sa.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (sceNetInetBind(fd, (struct sockaddr *)&sa, sizeof(sa)) < 0 || sceNetInetListen(fd, 4) < 0) {
+        sceNetInetClose(fd);
+        return -1;
+    }
+    return fd;
+}
+
+int plat_tcp_accept(int listenFd)
+{
+    SceNetInetPollfd pfd = { listenFd, SCE_NET_INET_POLLIN, 0 };
+    if (sceNetInetPoll(&pfd, 1, 0) <= 0 || !(pfd.revents & SCE_NET_INET_POLLIN)) return -1;
+    struct sockaddr_in sa;
+    socklen_t sl = sizeof(sa);
+    int cfd = sceNetInetAccept(listenFd, (struct sockaddr *)&sa, &sl);
+    return cfd >= 0 ? cfd : -1;
+}
+
+int plat_tcp_recv(int fd, void *buf, int len)
+{
+    SceNetInetPollfd pfd = { fd, SCE_NET_INET_POLLIN, 0 };
+    int pr = sceNetInetPoll(&pfd, 1, 0);
+    if (pr < 0 || (pfd.revents & (SCE_NET_INET_POLLERR | SCE_NET_INET_POLLHUP | SCE_NET_INET_POLLNVAL))) return -1;
+    if (pr == 0 || !(pfd.revents & SCE_NET_INET_POLLIN)) return 0;
+    int r = (int)sceNetInetRecv(fd, buf, (size_t)len, 0);
+    return r <= 0 ? -1 : r;
+}
+
+int plat_tcp_send(int fd, const void *buf, int len)
+{
+    SceNetInetPollfd pfd = { fd, SCE_NET_INET_POLLOUT, 0 };
+    int pr = sceNetInetPoll(&pfd, 1, 0);
+    if (pr < 0 || (pfd.revents & (SCE_NET_INET_POLLERR | SCE_NET_INET_POLLHUP | SCE_NET_INET_POLLNVAL))) return -1;
+    if (pr == 0 || !(pfd.revents & SCE_NET_INET_POLLOUT)) return 0;
+    int r = (int)sceNetInetSend(fd, buf, (size_t)len, 0);
+    return r <= 0 ? -1 : r;
+}
+
+void plat_tcp_close(int fd)
+{
+    if (fd >= 0) sceNetInetClose(fd);
 }
 
 void plat_log(const char *msg)

@@ -221,6 +221,36 @@ void plat_usb_stop(void)
     s_usb = 0;
 }
 int plat_usb_state(void) { return !s_usb ? 0 : ++s_usbFrames > 90 ? 3 : s_usbFrames > 45 ? 2 : 1; }
+
+static int s_wifi, s_wifiFrames, s_wifiErr;
+int plat_wifi_profiles(char names[][32], int max)
+{
+    if (getenv("PSPFL_WIFI") && !strcmp(getenv("PSPFL_WIFI"), "noprofile")) return 0;
+    if (names && max >= 1) snprintf(names[0], 32, "Home Wi-Fi");
+    if (names && max >= 2) snprintf(names[1], 32, "Phone Hotspot");
+    return max >= 2 ? 2 : max;
+}
+int plat_wifi_start(int profileIdx)
+{
+    (void)profileIdx;
+    const char *m = getenv("PSPFL_WIFI");
+    s_wifiErr = 0;
+    if (m && !strcmp(m, "switch")) { s_wifiErr = WIFI_ERR_SWITCH; return WIFI_ERR_SWITCH; }
+    if (m && !strcmp(m, "noprofile")) { s_wifiErr = WIFI_ERR_NOPROFILE; return WIFI_ERR_NOPROFILE; }
+    if (m && !strcmp(m, "fail")) { s_wifiErr = WIFI_ERR_FAIL; return WIFI_ERR_FAIL; }
+    s_wifi = 1;
+    s_wifiFrames = 0;
+    return 0;
+}
+void plat_wifi_stop(void) { s_wifi = 0; s_wifiErr = 0; }
+int plat_wifi_state(void) { return !s_wifi ? (s_wifiErr ? s_wifiErr : WIFI_OFF) : ++s_wifiFrames > 8 ? WIFI_READY : WIFI_CONNECTING; }
+const char *plat_wifi_ip(void) { return s_wifi && s_wifiFrames > 8 ? "192.168.1.42" : ""; }
+int plat_tcp_listen(uint16_t port) { (void)port; return -1; }
+int plat_tcp_accept(int listenFd) { (void)listenFd; return -1; }
+int plat_tcp_recv(int fd, void *buf, int len) { (void)fd; (void)buf; (void)len; return -1; }
+int plat_tcp_send(int fd, const void *buf, int len) { (void)fd; (void)buf; (void)len; return -1; }
+void plat_tcp_close(int fd) { (void)fd; }
+
 int plat_battery(void) { const char *b = getenv("PSPFL_BATTERY"); return b ? atoi(b) : 87; }
 int plat_charging(void) { return getenv("PSPFL_CHARGING") != NULL; }
 

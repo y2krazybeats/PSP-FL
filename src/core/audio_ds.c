@@ -1085,3 +1085,8 @@ int audio_export(const char *path, int songMode, void (*cb)(int, void *), void *
 {
     return export_wav(s_proj, &s_mix, path, songMode, cb, user, err, errLen);
 }
+
+int audio_export_mp3(const char *path, int songMode, int bitrate, void (*cb)(int, void *), void *user, char *err, int errLen)
+{
+    return export_mp3(s_proj, &s_mix, path, songMode, bitrate, cb, user, err, errLen);
+}

@@ -37,6 +37,28 @@ int plat_battery(void);
 int plat_usb_start(void);
 void plat_usb_stop(void);
 int plat_usb_state(void);
+
+enum {
+    WIFI_OFF = 0,
+    WIFI_CONNECTING = 1,
+    WIFI_READY = 2,
+    WIFI_ERR_SWITCH = -1,
+    WIFI_ERR_NOPROFILE = -2,
+    WIFI_ERR_FAIL = -3
+};
+
+int plat_wifi_profiles(char names[][32], int max);
+int plat_wifi_start(int profileIdx);
+void plat_wifi_stop(void);
+int plat_wifi_state(void);
+const char *plat_wifi_ip(void);
+
+int plat_tcp_listen(uint16_t port);
+int plat_tcp_accept(int listenFd);
+int plat_tcp_recv(int fd, void *buf, int len);
+int plat_tcp_send(int fd, const void *buf, int len);
+void plat_tcp_close(int fd);
+
 void plat_set_deadzone(int d);
 int plat_charging(void);
 #endif

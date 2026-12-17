@@ -203,6 +203,16 @@ static void draw_hints(App *a, Surf *s)
         ui_hints(s, ub, 1);
         return;
     }
+    if (a->overlay == OV_EXPORT) {
+        static const char *const ex[] = { "\x1E""pick", "\x1F""change", "\x0E""select", "\x1D""export", "\x0F""back" };
+        ui_hints(s, ex, 5);
+        return;
+    }
+    if (a->overlay == OV_WIFI) {
+        static const char *const wf[] = { "\x1F""network", "\x0E""reconnect", "\x0F""done - Wi-Fi off" };
+        ui_hints(s, wf, 3);
+        return;
+    }
     if (a->overlay == OV_PATMENU) {
         static const char *const pm[] = { "\x1E""pick", "\x0E""ok", "\x0F""close" };
         ui_hints(s, pm, 3);
@@ -286,6 +296,8 @@ static void draw_all(App *a)
     case OV_PATMENU: patmenu_draw(a, s); break;
     case OV_COLOUR: colour_draw(a, s); break;
     case OV_USB: usb_draw(a, s); break;
+    case OV_EXPORT: export_draw(a, s); break;
+    case OV_WIFI: wifi_draw(a, s); break;
     case OV_AUTOTGT: autotgt_draw(a, s); break;
     case OV_AUTO: auto_draw(a, s); break;
     default: break;
@@ -385,6 +397,10 @@ static void handle(App *a, In *in)
         kb_input(a, in);
         return;
     }
+    if (a->overlay == OV_WIFI) {
+        wifi_input(a, in);
+        return;
+    }
     if (in->down & BT_SQU) act_play_toggle(a);
     if (in->down & BT_SELECT) {
         if (a->overlay == OV_MENU) a->overlay = OV_NONE;
@@ -413,6 +429,8 @@ static void handle(App *a, In *in)
     case OV_PATMENU: patmenu_input(a, in); return;
     case OV_COLOUR: colour_input(a, in); return;
     case OV_USB: usb_input(a, in); return;
+    case OV_EXPORT: export_input(a, in); return;
+    case OV_WIFI: wifi_input(a, in); return;
     case OV_AUTOTGT: autotgt_input(a, in); return;
     case OV_AUTO: auto_input(a, in); return;
     default: break;
@@ -449,6 +467,7 @@ static int frame_wanted(App *a, const In *in)
     if (plat_shot_pending()) return 1;
     if (in->held || in->down || in->up || in->ax || in->ay) s_idle = 0;
     else if (s_idle < 1000) s_idle++;
+    if (a->overlay == OV_WIFI) return 1;
     if (a->tr.playing || audio_voices() > 0) {
         if (g_set.fps30 && s_idle > 0) return !(a->frame & 1);
         return 1;
@@ -527,6 +546,7 @@ int main(int argc, char **argv)
         poll_audio(a);
         app_unlock();
         plat_check_unlocked();
+        wifi_tick(a);
         battery_poll(a);
         if (a->statusT > 0) a->statusT--;
         uint32_t t1 = plat_us();
