@@ -694,6 +694,126 @@ int engine_pattern_clone(Project *p, int src)
     return dst;
 }
 
+static void split_format_name(char *dst, int dstLen, const char *patName, const char *chName)
+{
+    int maxChars = dstLen - 1;
+    int pLen = (int)strlen(patName);
+    int cLen = (int)strlen(chName);
+    if (pLen + 3 + cLen <= maxChars) {
+        snprintf(dst, (size_t)dstLen, "%s - %s", patName, chName);
+        return;
+    }
+    int keepC = cLen;
+    if (keepC > maxChars - 7) keepC = maxChars - 7;
+    int keepP = maxChars - 3 - keepC;
+    if (keepP < 1) keepP = 1;
+    snprintf(dst, (size_t)dstLen, "%.*s - %.*s", keepP, patName, keepC, chName);
+}
+
+static int split_slot_free(const Project *p, int track, int bar, int bars)
+{
+    if (track < 0 || track >= DSFL_PL_TRACKS || bar < 0 || bar + bars > DSFL_PL_BARS) return 0;
+    for (int b = bar; b < bar + bars; b++)
+        if (engine_clip_at(p, track, b) >= 0 || engine_auto_at(p, track, b) >= 0) return 0;
+    return 1;
+}
+
+int engine_pattern_split(Project *p, int src, int placeTrack, int placeBar, int *needed)
+{
+    if (src < 0 || src >= DSFL_PATTERNS) return 0;
+    int active[DSFL_CHANNELS], nAct = 0;
+    for (int c = 0; c < p->numChannels; c++) {
+        int has = p->notesIn[src][c] > 0;
+        if (!has) {
+            for (int s = 0; s < DSFL_MAX_STEPS; s++)
+                if (p->pat[src].steps[c][s].on) { has = 1; break; }
+        }
+        if (has) active[nAct++] = c;
+    }
+    if (nAct == 0) return 0;
+    if (nAct == 1) return -1;
+
+    int dst[DSFL_CHANNELS], found = 0;
+    for (int off = 1; off < DSFL_PATTERNS && found < nAct - 1; off++) {
+        int idx = (src + off) % DSFL_PATTERNS;
+        if (engine_pattern_empty(p, idx)) dst[found++] = idx;
+    }
+    if (found < nAct - 1) {
+        if (needed) *needed = nAct - 1;
+        return -2;
+    }
+
+    int srcClips[DSFL_MAX_CLIPS], nSrcClips = 0;
+    int minTrack = DSFL_PL_TRACKS;
+    for (int i = 0; i < DSFL_MAX_CLIPS; i++) {
+        if (p->clips[i].used && !(p->clips[i].flags & CLIP_AUDIO) && p->clips[i].pat == src) {
+            srcClips[nSrcClips++] = i;
+            if (p->clips[i].track < minTrack) minTrack = p->clips[i].track;
+        }
+    }
+
+    char origName[DSFL_LONG_NAME];
+    snprintf(origName, sizeof(origName), "%s", p->pat[src].name[0] ? p->pat[src].name : "Pattern");
+    uint8_t origLen = p->pat[src].lenSteps;
+    uint8_t origColor = p->pat[src].color;
+
+    for (int k = 1; k < nAct; k++) {
+        int ch = active[k], d = dst[k - 1];
+        memset(&p->pat[d], 0, sizeof(Pattern));
+        p->pat[d].lenSteps = origLen;
+        p->pat[d].color = p->ch[ch].color ? (uint8_t)(p->ch[ch].color - 1) : (uint8_t)((origColor + k) % DSFL_COLOURS);
+        char fallback[16];
+        snprintf(fallback, sizeof(fallback), "Ch %d", ch + 1);
+        const char *cn = p->ch[ch].name[0] ? p->ch[ch].name : fallback;
+        split_format_name(p->pat[d].name, DSFL_LONG_NAME, origName, cn);
+        memcpy(p->pat[d].steps[ch], p->pat[src].steps[ch], sizeof(p->pat[d].steps[ch]));
+        memset(p->pat[src].steps[ch], 0, sizeof(p->pat[src].steps[ch]));
+        for (int i = 0; i < p->noteCount; i++)
+            if (p->notes[i].pat == src && p->notes[i].ch == ch) p->notes[i].pat = (uint8_t)d;
+    }
+
+    int ch0 = active[0];
+    char fallback0[16];
+    snprintf(fallback0, sizeof(fallback0), "Ch %d", ch0 + 1);
+    const char *cn0 = p->ch[ch0].name[0] ? p->ch[ch0].name : fallback0;
+    split_format_name(p->pat[src].name, DSFL_LONG_NAME, origName, cn0);
+
+    if (nSrcClips > 0) {
+        int searchStart = minTrack + 1;
+        for (int k = 1; k < nAct; k++) {
+            int d = dst[k - 1], chosen = -1;
+            for (int tr = searchStart; tr < DSFL_PL_TRACKS; tr++) {
+                int ok = 1;
+                for (int ci = 0; ci < nSrcClips; ci++) {
+                    const Clip *c = &p->clips[srcClips[ci]];
+                    if (!split_slot_free(p, tr, c->bar, engine_clip_bars(p, c))) { ok = 0; break; }
+                }
+                if (ok) { chosen = tr; break; }
+            }
+            if (chosen < 0) continue;
+            for (int ci = 0; ci < nSrcClips; ci++) {
+                Clip proto = p->clips[srcClips[ci]];
+                proto.pat = (uint8_t)d;
+                engine_clip_place(p, &proto, chosen, proto.bar, -1);
+            }
+            searchStart = chosen + 1;
+        }
+    } else if (placeTrack >= 0 && placeBar >= 0) {
+        int bars = engine_pattern_bars(p, src);
+        int tr = placeTrack;
+        for (int k = 0; k < nAct && tr < DSFL_PL_TRACKS; k++) {
+            int patIdx = k == 0 ? src : dst[k - 1];
+            while (tr < DSFL_PL_TRACKS && !split_slot_free(p, tr, placeBar, bars)) tr++;
+            if (tr >= DSFL_PL_TRACKS) break;
+            engine_clip_add(p, tr, placeBar, patIdx);
+            tr++;
+        }
+    }
+
+    engine_rebuild_cache(p);
+    return nAct;
+}
+
 void engine_pattern_delete(Project *p, int pat)
 {
     if (pat < 0 || pat >= DSFL_PATTERNS) return;

@@ -176,6 +176,22 @@ tap down
 tap x
 wait 3
 shot 23_playlist_edit
+hold l up 2
+wait 2
+tap tri
+wait 3
+tap down
+tap down
+tap down
+wait 2
+shot 23a_patmenu_split
+tap x
+wait 3
+shot 23b_playlist_split
+hold l o 2
+wait 2
+hold l down 2
+wait 3
 tap start
 tap sq
 wait 90

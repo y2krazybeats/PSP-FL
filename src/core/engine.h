@@ -196,6 +196,7 @@ void engine_clear_channel(Project *p, int pat, int ch);
 int engine_pattern_empty(const Project *p, int pat);
 void engine_pattern_clear(Project *p, int pat);
 int engine_pattern_clone(Project *p, int src);
+int engine_pattern_split(Project *p, int src, int placeTrack, int placeBar, int *needed);
 int engine_auto_add(Project *p, int track, int bar, int target, int idx, int bars);
 int engine_auto_at(const Project *p, int track, int bar);
 int engine_auto_y(const AutoClip *a, int x256);

@@ -315,7 +315,7 @@ static const HelpPage k_help[] = {
     { "Playlist", "Arrange patterns into the song.",
         { { "\x18\x19  \x1A\x1B", "Track,  bar" }, { "\x0E  \x0F", "Place the pattern,  delete the clip" },
           { "\x12+\x18\x19", "Pick the pattern (list on the left)" },
-          { "\x10", "Pattern menu: new, clone, colour, automation" },
+          { "\x10", "Pattern menu: new, clone, split, colour, auto" },
           { "\x06", "On a clip: longer / shorter \x1F" }, { "\x0E", "On an automation clip: edit its curve" },
           { "\x13+\x05", "Move a clip" }, { "\x12+\x0E  \x12+\x0F", "Play from here,  mute the track" },
           { "\x12+\x10", "Gross Beat in this bar (orange line)" } } },

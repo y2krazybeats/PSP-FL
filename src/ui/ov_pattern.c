@@ -5,8 +5,8 @@
 #include "plat.h"
 #include "storage.h"
 
-enum { PM_NEW, PM_RENAME, PM_CLONE, PM_COLOUR, PM_DELETE, PM_SEP, PM_AUTO, PM_TRENAME, PM_TCOLOUR, PM_N };
-static const char *k_pm[PM_N] = { "New empty pattern", "Rename pattern", "Clone pattern", "Pattern colour...", "Delete pattern", "",
+enum { PM_NEW, PM_RENAME, PM_CLONE, PM_SPLIT, PM_COLOUR, PM_DELETE, PM_SEP, PM_AUTO, PM_TRENAME, PM_TCOLOUR, PM_N };
+static const char *k_pm[PM_N] = { "New empty pattern", "Rename pattern", "Clone pattern", "Split by channel", "Pattern colour...", "Delete pattern", "",
     "New automation clip...", "Rename track", "Track colour..." };
 #define PM_X 150
 #define PM_Y (TB_H + 40)
@@ -78,6 +78,27 @@ void patmenu_input(App *a, In *in)
         else {
             act_set_pattern(a, d);
             app_status(a, "Cloned - now editing the copy");
+        }
+        break;
+    }
+    case PM_SPLIT: {
+        int needed = 0;
+        hist_push(a);
+        app_lock();
+        int n = engine_pattern_split(p, cur, a->plTrack, a->plBar, &needed);
+        app_unlock();
+        if (n > 1) {
+            char msg[64];
+            snprintf(msg, sizeof(msg), "Split into %d patterns (L+\x0F undo)", n);
+            app_status(a, msg);
+        } else if (n == 0) {
+            app_status(a, "Pattern is empty - nothing to split");
+        } else if (n == -1) {
+            app_status(a, "Only 1 sound in pattern - nothing to split");
+        } else {
+            char msg[64];
+            snprintf(msg, sizeof(msg), "Need %d empty patterns to split", needed);
+            app_status(a, msg);
         }
         break;
     }
