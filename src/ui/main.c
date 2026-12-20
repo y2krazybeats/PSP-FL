@@ -233,6 +233,13 @@ static void draw_hints(App *a, Surf *s)
         ui_hints(s, sy, 5);
         return;
     }
+    if (a->overlay == OV_SLICER) {
+        static const char *const sw[] = { "\x1F""slice", "\x0E""hear", "\x06""move", "\x10""split", "\x12+\x1F""zoom", "\x0F""back" };
+        const char *const sc[] = { "\x05""move", KNOB_HINT, "\x0E""ok", "\x0F""slices" };
+        if (slicer_zone() == 0) ui_hints(s, sw, 6);
+        else ui_hints(s, sc, 4);
+        return;
+    }
     if (a->overlay && a->overlay != OV_KB) {
         ui_hints(s, ov, 4);
         return;
@@ -276,6 +283,7 @@ static void draw_all(App *a)
     switch (a->overlay) {
     case OV_CHAN: chan_draw(a, s); break;
     case OV_SYRUM: syr_draw(a, s); break;
+    case OV_SLICER: slicer_draw(a, s); break;
     case OV_FILES: files_draw(a, s); break;
     case OV_HELP: help_draw(a, s); break;
     case OV_CHORD: chord_draw(a, s); break;
@@ -405,6 +413,7 @@ static void handle(App *a, In *in)
     case OV_MENU: menu_input(a, in); return;
     case OV_FILES: files_input(a, in); return;
     case OV_SYRUM: syr_input(a, in); return;
+    case OV_SLICER: slicer_input(a, in); return;
     case OV_HELP: help_input(a, in); return;
     case OV_CHORD: chord_input(a, in); return;
     case OV_GB: gb_input(a, in); return;

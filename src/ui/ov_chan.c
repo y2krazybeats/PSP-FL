@@ -17,7 +17,7 @@ static int s_cwh = 222;
 
 enum {
     K_SOUND = 1, K_TRACK, K_VOL, K_PAN, K_PITCH, K_FINE, K_DRIVE, K_ATK, K_DEC, K_SUS, K_REL, K_CUT, K_RES, K_ARP, K_RATE, K_OCT, B_MUTE,
-    B_SOLO, B_NAME, B_CLONE, B_CLEAR, B_DEL, B_SYRUM, B_COLOR
+    B_SOLO, B_NAME, B_CLONE, B_CLEAR, B_DEL, B_SYRUM, B_SLICER, B_COLOR
 };
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -120,10 +120,13 @@ static int build(App *a, Cell *c)
     } btn[] = { { B_MUTE, "MUTE" }, { B_SOLO, "SOLO" }, { B_NAME, "RENAME" }, { B_COLOR, "COLOR" }, { B_CLONE, "CLONE" },
         { B_CLEAR, "CLEAR" }, { B_DEL, "DELETE" } };
     int nb = 7, gap = 6, bx = CX0, bw = (CXW - 6 * gap) / 7, by = CW_Y + CW_H - 24;
-    if (ch->type == CH_SYRUM) {
+    if (ch->type == CH_SYRUM || ch->type == CH_SAMPLER || ch->type == CH_SLICER) {
         memset(&c[n], 0, sizeof(Cell));
-        c[n].kind = CK_BTN, c[n].id = B_SYRUM, c[n].label = "SYRUM";
+        c[n].kind = CK_BTN;
+        c[n].id = ch->type == CH_SYRUM ? B_SYRUM : B_SLICER;
+        c[n].label = ch->type == CH_SYRUM ? "SYRUM" : "SLICE";
         c[n].x = (int16_t)bx, c[n].y = (int16_t)by, c[n].w = 46, c[n].h = 16;
+        c[n].on = ch->type == CH_SLICER;
         n++;
         bx += 51;
         gap = 5;
@@ -166,6 +169,14 @@ static void display(App *a, Surf *s, int x, int y, int w, int h)
     }
     const int8_t *wv = audio_wave(a->sel);
     if (wv) ui_wave16(s, x + 2, y + 2, w - 4, h - 4, wv, C_GREEN);
+    if (ch->type == CH_SLICER && ch->nSlices > 1) {
+        uint32_t tf = audio_slice_frames(a->sel);
+        if (tf > 0)
+            for (int i = 1; i < ch->nSlices; i++) {
+                int sx = x + 2 + (int)((uint64_t)ch->slice[i] * (uint32_t)(w - 4) / tf);
+                if (sx > x + 2 && sx < x + w - 2) gfx_vline(s, sx, y + 2, h - 4, C_ACCENT);
+            }
+    }
 }
 
 void chan_draw(App *a, Surf *s)
@@ -237,6 +248,9 @@ void chan_input(App *a, In *in)
     case B_SYRUM:
         a->overlay = OV_SYRUM;
         a->syPage = a->sySel = 0;
+        break;
+    case B_SLICER:
+        slicer_open(a);
         break;
     case B_MUTE: hist_push(a); ch->mute ^= 1; break;
     case B_SOLO: hist_push(a); ch->solo ^= 1; break;

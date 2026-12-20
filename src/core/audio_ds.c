@@ -585,10 +585,12 @@ int audio_slicer_make(int ch, int mode)
     for (int i = 0; i < DSFL_SLICES; i++) c->slice[i] = i < n ? (uint32_t)((uint64_t)pts[i] * sf / sm->frames) : 0;
     c->nSlices = (uint8_t)n;
     c->type = CH_SLICER;
+    c->flags |= CH_FLAG_MONO;
     c->prm[SP_ATK] = 0;
     c->prm[SP_DEC] = 0;
     c->prm[SP_SUS] = 127;
     c->prm[SP_REL] = 8;
+    if (!c->prm[SP_CUT]) c->prm[SP_CUT] = 127;
     audio_slicer_refresh(ch);
     return n;
 }
@@ -601,6 +603,63 @@ void audio_slicer_off(int ch)
     app_lock();
     mixer_set_zones(&s_mix, ch, NULL, 0);
     app_unlock();
+}
+
+int audio_slicer_wave(int ch, int8_t *out, int bins, uint32_t startSrc, uint32_t endSrc)
+{
+    if (ch < 0 || ch >= DSFL_CHANNELS || !out || bins < 1) return 0;
+    const MixSample *sm = &s_mix.slot[ch];
+    if (!sm->data || sm->frames < 2) return 0;
+    uint32_t sf = s_slot[ch].srcFrames ? s_slot[ch].srcFrames : sm->frames;
+    if (endSrc > sf || endSrc <= startSrc) endSrc = sf;
+    if (startSrc >= endSrc) startSrc = 0;
+    uint32_t a0 = (uint32_t)((uint64_t)startSrc * sm->frames / sf);
+    uint32_t e0 = (uint32_t)((uint64_t)endSrc * sm->frames / sf);
+    if (e0 > sm->frames) e0 = sm->frames;
+    if (e0 <= a0) return 0;
+    uint32_t span = e0 - a0;
+    for (int b = 0; b < bins; b++) {
+        uint32_t a = a0 + (uint32_t)((uint64_t)span * (uint32_t)b / (uint32_t)bins);
+        uint32_t e = a0 + (uint32_t)((uint64_t)span * (uint32_t)(b + 1) / (uint32_t)bins);
+        if (e <= a) e = a + 1;
+        if (e > sm->frames) e = sm->frames;
+        int lo = 0, hi = 0;
+        uint32_t stepN = (e - a) / 256 + 1;
+        for (uint32_t i = a; i < e; i += stepN) {
+            int v = sm->data[i];
+            if (v < lo) lo = v;
+            if (v > hi) hi = v;
+        }
+        out[b * 2] = (int8_t)(lo >> 8);
+        out[b * 2 + 1] = (int8_t)(hi >> 8);
+    }
+    return 1;
+}
+
+uint32_t audio_slicer_snap(int ch, uint32_t srcPos)
+{
+    if (ch < 0 || ch >= DSFL_CHANNELS) return srcPos;
+    const MixSample *sm = &s_mix.slot[ch];
+    if (!sm->data || sm->frames < 2) return srcPos;
+    uint32_t sf = s_slot[ch].srcFrames ? s_slot[ch].srcFrames : sm->frames;
+    uint32_t p = (uint32_t)((uint64_t)srcPos * sm->frames / sf);
+    uint32_t rad = sm->rate / 250;
+    if (rad < 16) rad = 16;
+    if (rad > 256) rad = 256;
+    uint32_t snapped = chop_snap_zero(sm->data, sm->frames, p, rad);
+    return (uint32_t)((uint64_t)snapped * sf / sm->frames);
+}
+
+int audio_slicer_play_pos(int ch, uint32_t *outSrcFrame)
+{
+    if (ch < 0 || ch >= DSFL_CHANNELS || !outSrcFrame) return 0;
+    const MixSample *sm = &s_mix.slot[ch];
+    if (!sm->data || !sm->frames) return 0;
+    uint32_t pos = 0;
+    if (!mixer_voice_pos(&s_mix, ch, sm->data, sm->frames, &pos)) return 0;
+    uint32_t sf = s_slot[ch].srcFrames ? s_slot[ch].srcFrames : sm->frames;
+    *outSrcFrame = (uint32_t)((uint64_t)pos * sf / sm->frames);
+    return 1;
 }
 
 static MixZone s_drawZ[DSFL_CHANNELS][MIX_ZONES];

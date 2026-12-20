@@ -72,3 +72,84 @@ int chop_detect(const int16_t *d, uint32_t frames, uint32_t rate, int max, uint3
     }
     return n;
 }
+
+uint32_t chop_snap_zero(const int16_t *data, uint32_t frames, uint32_t pos, uint32_t radius)
+{
+    if (!data || frames < 2) return pos;
+    if (pos >= frames) pos = frames - 1;
+    uint32_t lo = pos > radius ? pos - radius : 1;
+    uint32_t hi = pos + radius < frames ? pos + radius : frames - 1;
+    if (lo > hi) return pos;
+    uint32_t bestZero = pos, bestDist = radius + 1;
+    uint32_t bestMin = pos;
+    int bestAmp = abs(data[pos]);
+    for (uint32_t i = lo; i <= hi; i++) {
+        int a = data[i - 1], b = data[i];
+        int amp = abs(b);
+        if (amp < bestAmp) {
+            bestAmp = amp;
+            bestMin = i;
+        }
+        if ((a <= 0 && b >= 0) || (a >= 0 && b <= 0)) {
+            uint32_t d = i > pos ? i - pos : pos - i;
+            if (d < bestDist) {
+                bestDist = d;
+                bestZero = i;
+            }
+        }
+    }
+    return bestDist <= radius ? bestZero : bestMin;
+}
+
+int chop_insert(uint32_t *slices, int *n, int max, uint32_t pos, uint32_t totalFrames, uint32_t minGap)
+{
+    if (!slices || !n || *n < 1 || *n >= max || totalFrames <= minGap * 2) return -1;
+    if (pos < minGap || pos + minGap > totalFrames) return -1;
+    int at = *n;
+    for (int i = 0; i < *n; i++) {
+        uint32_t d = slices[i] > pos ? slices[i] - pos : pos - slices[i];
+        if (d < minGap) return -1;
+        if (slices[i] > pos) {
+            at = i;
+            break;
+        }
+    }
+    for (int i = *n; i > at; i--) slices[i] = slices[i - 1];
+    slices[at] = pos;
+    (*n)++;
+    return at;
+}
+
+int chop_split(uint32_t *slices, int *n, int max, int idx, uint32_t totalFrames, uint32_t minGap)
+{
+    if (!slices || !n || *n < 1 || *n >= max || idx < 0 || idx >= *n) return -1;
+    uint32_t st = slices[idx];
+    uint32_t en = idx + 1 < *n ? slices[idx + 1] : totalFrames;
+    if (en <= st || en - st < minGap * 2) return -1;
+    return chop_insert(slices, n, max, st + (en - st) / 2, totalFrames, minGap);
+}
+
+int chop_delete(uint32_t *slices, int *n, int idx)
+{
+    if (!slices || !n || *n <= 1 || idx <= 0 || idx >= *n) return 0;
+    for (int i = idx; i < *n - 1; i++) slices[i] = slices[i + 1];
+    slices[*n - 1] = 0;
+    (*n)--;
+    return 1;
+}
+
+int chop_move(uint32_t *slices, int n, int idx, int64_t delta, uint32_t totalFrames, uint32_t minGap)
+{
+    if (!slices || idx <= 0 || idx >= n || totalFrames <= minGap * 2) return 0;
+    uint32_t lo = slices[idx - 1] + minGap;
+    uint32_t next = idx + 1 < n ? slices[idx + 1] : totalFrames;
+    if (next <= minGap) return 0;
+    uint32_t hi = next - minGap;
+    if (lo > hi) return 0;
+    int64_t np = (int64_t)slices[idx] + delta;
+    if (np < (int64_t)lo) np = (int64_t)lo;
+    if (np > (int64_t)hi) np = (int64_t)hi;
+    if ((uint32_t)np == slices[idx]) return 0;
+    slices[idx] = (uint32_t)np;
+    return 1;
+}

@@ -74,6 +74,9 @@ void hist_undo(App *a, int redo)
     if (typesChanged) {
         char msg[64];
         audio_load_kit_and_channels(msg, sizeof(msg));
+    } else {
+        for (int c = 0; c < a->proj.numChannels; c++)
+            if (a->proj.ch[c].type == CH_SLICER) audio_slicer_refresh(c);
     }
     if (a->sel >= a->proj.numChannels) a->sel = a->proj.numChannels - 1;
     syrum_host_sync(&a->proj);

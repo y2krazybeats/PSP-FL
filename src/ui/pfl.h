@@ -19,7 +19,7 @@ typedef struct {
     int L, R;
 } In;
 
-enum { OV_NONE = 0, OV_CHAN, OV_MENU, OV_FILES, OV_KB, OV_SYRUM, OV_HELP, OV_CHORD, OV_GB, OV_SETTINGS, OV_THEME, OV_PATMENU, OV_COLOUR, OV_USB, OV_AUTOTGT, OV_AUTO };
+enum { OV_NONE = 0, OV_CHAN, OV_MENU, OV_FILES, OV_KB, OV_SYRUM, OV_SLICER, OV_HELP, OV_CHORD, OV_GB, OV_SETTINGS, OV_THEME, OV_PATMENU, OV_COLOUR, OV_USB, OV_AUTOTGT, OV_AUTO };
 enum { COL_CHANNEL = 0, COL_PATTERN, COL_TRACK };
 
 #define TB_H 22
@@ -182,6 +182,10 @@ void kb_draw(App *a, Surf *s);
 void kb_input(App *a, In *in);
 void syr_draw(App *a, Surf *s);
 void syr_input(App *a, In *in);
+void slicer_open(App *a);
+void slicer_draw(App *a, Surf *s);
+void slicer_input(App *a, In *in);
+int slicer_zone(void);
 void help_draw(App *a, Surf *s);
 void help_input(App *a, In *in);
 void roll_enter(App *a);

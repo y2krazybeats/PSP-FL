@@ -178,6 +178,7 @@ void mixer_stop_all(Mixer *m);
 void mixer_start_transport(Mixer *m);
 void mixer_render(Mixer *m, const Project *p, Transport *t, int16_t *out, uint32_t frames);
 void mixer_take_peaks(Mixer *m, uint16_t out[MIX_TRACKS][2], int *clipped);
+int mixer_voice_pos(const Mixer *m, int ch, const int16_t *sampleBase, uint32_t sampleFrames, uint32_t *outFrame);
 int mixer_ext_channel(const Project *p);
 const void *mixer_ext_borrow(Mixer *m);
 void mixer_ext_return(const void *owner);

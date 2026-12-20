@@ -212,6 +212,7 @@ int engine_clamp_pitch(int semis);
 int engine_note_add(Project *p, const Note *n);
 void engine_note_remove(Project *p, int idx);
 int engine_note_at(const Project *p, int pat, int ch, int tick, int key);
+int engine_slicer_dump(Project *p, int pat, int ch, uint32_t totalFrames);
 
 int engine_clip_at(const Project *p, int track, int bar);
 int engine_clip_add(Project *p, int track, int bar, int pat);

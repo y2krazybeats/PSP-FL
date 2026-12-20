@@ -590,7 +590,7 @@ static Voice *start_voice(Mixer *m, const Project *p, int ch, int vel, int semis
     const MixZone *z = NULL;
     if (kind == VK_SAMPLE && !m->slot[ch].data) return NULL;
     if (kind == VK_ROM) {
-        int key = DSFL_ROOT_KEY + semis + c->pitch, n = m->zoneCount[ch];
+        int key = DSFL_ROOT_KEY + semis + (c->type == CH_SLICER ? 0 : c->pitch), n = m->zoneCount[ch];
         if (!n) return NULL;
         z = &m->zone[ch][0];
         for (int i = 0; i < n; i++) {
@@ -644,7 +644,8 @@ static Voice *start_voice(Mixer *m, const Project *p, int ch, int vel, int semis
         v->data = m->slot[ch].data;
         v->len = m->slot[ch].frames;
     } else if (kind == VK_ROM) {
-        v->inc = fine_inc(inc_rate(m, z->rate, DSFL_ROOT_KEY + semis + c->pitch - z->root), c->fine);
+        int dSemi = c->type == CH_SLICER ? c->pitch : (DSFL_ROOT_KEY + semis + c->pitch - z->root);
+        v->inc = fine_inc(inc_rate(m, z->rate, dSemi), c->fine);
         v->data = z->data;
         v->len = z->frames;
         v->loopStart = z->loopStart;
@@ -1668,4 +1669,21 @@ void mixer_take_peaks(Mixer *m, uint16_t out[MIX_TRACKS][2], int *clipped)
     }
     *clipped = m->clipped;
     m->clipped = 0;
+}
+
+int mixer_voice_pos(const Mixer *m, int ch, const int16_t *sampleBase, uint32_t sampleFrames, uint32_t *outFrame)
+{
+    if (!m || !sampleBase || !sampleFrames || !outFrame) return 0;
+    const Voice *best = NULL;
+    for (int i = 0; i < MIX_VOICES; i++) {
+        const Voice *v = &m->v[i];
+        if (!v->active || v->ch != ch || v->fade || !v->data) continue;
+        if (v->data < sampleBase || v->data >= sampleBase + sampleFrames) continue;
+        if (!best || v->born > best->born) best = v;
+    }
+    if (!best) return 0;
+    uint32_t off = (uint32_t)(best->data - sampleBase) + best->idx;
+    if (off >= sampleFrames) off = sampleFrames - 1;
+    *outFrame = off;
+    return 1;
 }

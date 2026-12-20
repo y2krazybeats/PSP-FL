@@ -343,4 +343,47 @@ tap select
 wait 2
 shot 47_menu_gb
 tap o
+# Slicer
+tap r
+wait 3
+tap tri
+wait 3
+tap down
+tap down
+tap left
+tap left
+tap x
+wait 160
+shot 48_slicer_wave
+tap right
+wait 3
+hold l right 2
+wait 3
+tap tri
+wait 4
+shot 49_slicer_zoom_split
+tap down
+wait 3
+tap right
+tap right
+tap x
+wait 160
+shot 50_slicer_ctrl
+tap down
+stick 0 -100 6
+wait 6
+shot 51_slicer_knob
+tap up
+tap right
+tap right
+tap right
+tap right
+tap right
+tap right
+tap x
+wait 4
+tap right
+tap x
+wait 5
+shot 52_slicer_roll
 quit

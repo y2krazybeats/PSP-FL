@@ -75,7 +75,13 @@ void roll_enter(App *a)
         if (n->key > hi) hi = n->key;
         if (first < 0 || n->start < first) first = n->start, fkey = n->key;
     }
-    if (hi < 0) return;
+    if (hi < 0) {
+        if (p->ch[ch].type == CH_SLICER) {
+            a->prLowKey = DSFL_ROOT_KEY - 2;
+            a->prKey = DSFL_ROOT_KEY;
+        }
+        return;
+    }
 
     int vt = vis_ticks(a);
     a->prTick = first;
@@ -203,8 +209,12 @@ void roll_draw(App *a, Surf *s)
     }
     if (under >= 0) {
         Note *n = &p->notes[under];
-        snprintf(t, sizeof(t), "%s  len %d.%d  vel %d", key_name(n->key, kn), n->len / DSFL_TICKS_PER_STEP,
-            (n->len % DSFL_TICKS_PER_STEP) * 10 / DSFL_TICKS_PER_STEP, n->vel);
+        if (c->type == CH_SLICER && n->key >= DSFL_ROOT_KEY && n->key < DSFL_ROOT_KEY + c->nSlices)
+            snprintf(t, sizeof(t), "S%d (%s)  len %d.%d  vel %d", n->key - DSFL_ROOT_KEY + 1, key_name(n->key, kn),
+                n->len / DSFL_TICKS_PER_STEP, (n->len % DSFL_TICKS_PER_STEP) * 10 / DSFL_TICKS_PER_STEP, n->vel);
+        else
+            snprintf(t, sizeof(t), "%s  len %d.%d  vel %d", key_name(n->key, kn), n->len / DSFL_TICKS_PER_STEP,
+                (n->len % DSFL_TICKS_PER_STEP) * 10 / DSFL_TICKS_PER_STEP, n->vel);
         int w = ui_tw(F_SMALL, t) + 10;
         gfx_round(s, PR_GX + PR_GW - w - 2, VEL_Y + 2, w, 12, HEXC(0x1B2124));
         ui_text_box(s, F_SMALL, PR_GX + PR_GW - w + 3, VEL_Y + 2, w - 10, 12, t, C_TEXT, AL_L);

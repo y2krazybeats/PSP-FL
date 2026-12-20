@@ -803,3 +803,38 @@ void engine_apply_auto(Project *p, uint32_t songTick)
         auto_set(p, a->target, a->idx, engine_auto_y(a, x));
     }
 }
+
+int engine_slicer_dump(Project *p, int pat, int ch, uint32_t totalFrames)
+{
+    if (!p || pat < 0 || pat >= DSFL_PATTERNS || ch < 0 || ch >= p->numChannels || totalFrames == 0) return 0;
+    const Channel *c = &p->ch[ch];
+    if (c->type != CH_SLICER || c->nSlices < 1) return 0;
+    int lenSteps = p->pat[pat].lenSteps < 1 ? 16 : p->pat[pat].lenSteps;
+    uint32_t patTicks = (uint32_t)lenSteps * DSFL_TICKS_PER_STEP;
+    engine_clear_channel(p, pat, ch);
+    int placed = 0;
+    for (int i = 0; i < c->nSlices; i++) {
+        int key = DSFL_ROOT_KEY + i;
+        if (key > 127) break;
+        uint32_t sf = c->slice[i] < totalFrames ? c->slice[i] : totalFrames - 1;
+        uint32_t ef = (i + 1 < c->nSlices && c->slice[i + 1] <= totalFrames) ? c->slice[i + 1] : totalFrames;
+        if (ef <= sf) ef = totalFrames;
+        uint32_t st = (uint32_t)((uint64_t)sf * patTicks / totalFrames);
+        uint32_t en = (uint32_t)((uint64_t)ef * patTicks / totalFrames);
+        if (st >= patTicks) break;
+        if (en <= st) en = st + 6;
+        if (en > patTicks) en = patTicks;
+        Note nt;
+        memset(&nt, 0, sizeof(nt));
+        nt.start = (uint16_t)st;
+        nt.len = (uint16_t)(en - st);
+        nt.key = (uint8_t)key;
+        nt.vel = 100;
+        nt.ch = (uint8_t)ch;
+        nt.pat = (uint8_t)pat;
+        if (engine_note_add(p, &nt) < 0) break;
+        placed++;
+    }
+    engine_rebuild_cache(p);
+    return placed;
+}

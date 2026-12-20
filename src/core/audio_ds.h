@@ -21,6 +21,9 @@ int audio_setup_channel(int ch, char *err, int errLen);
 int audio_slicer_make(int ch, int mode);
 void audio_slicer_refresh(int ch);
 void audio_slicer_off(int ch);
+int audio_slicer_wave(int ch, int8_t *out, int bins, uint32_t startSrc, uint32_t endSrc);
+uint32_t audio_slicer_snap(int ch, uint32_t srcPos);
+int audio_slicer_play_pos(int ch, uint32_t *outSrcFrame);
 void audio_channels_shifted(int from);
 void audio_load_kit_and_channels(char *msg, int msgLen);
 
