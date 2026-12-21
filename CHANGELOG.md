@@ -50,7 +50,7 @@ Everything here came from what people asked for after v1.0.
 - MP3 saved as .wav now says so instead of "unsupported".
 
 **Docs**
-- Nintendo Switch install (PPSSPP on Atmosphere), discovered by @rximooo.
+- Nintendo Switch install (PPSSPP on Atmosphere), discovered by [@rximooo](https://www.instagram.com/rximooo/) on Instagram.
 - Vita FTP tip for when USB shows the wrong drive.
 
 ## v1.0.0
