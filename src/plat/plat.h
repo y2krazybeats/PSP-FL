@@ -10,6 +10,8 @@ enum {
 typedef struct {
     uint32_t held;
     int ax, ay;
+    int touch, tx, ty;
+    int rear;
 } PadRaw;
 
 typedef void (*PlatAudioCb)(int16_t *out, uint32_t frames);

@@ -279,3 +279,39 @@ void rack_input(App *a, In *in)
         }
     }
 }
+
+void rack_touch(App *a, In *in)
+{
+    Project *p = &a->proj;
+    if (!in->tDown) return;
+    int rows = p->numChannels + (p->numChannels < DSFL_CHANNELS);
+    if (in->ty < RK_Y) return;
+    int row = a->rkScroll + (in->ty - RK_Y) / RK_RH;
+    if (row < 0 || row >= rows || row >= a->rkScroll + RK_ROWS) return;
+    In f;
+    memset(&f, 0, sizeof(f));
+    a->rkRow = row;
+    if (row < p->numChannels) a->sel = row;
+    if (in->tx < NAME_X) {
+        if (row < p->numChannels && in->tx < 18) {
+            a->rkCol = -1;
+            f.down = BT_CIR;
+            rack_input(a, &f);
+        }
+        return;
+    }
+    if (in->tx < NAME_X + NAME_W) {
+        a->rkCol = -1;
+        f.down = in->tDouble && row < p->numChannels ? BT_TRI : BT_CRO;
+        rack_input(a, &f);
+        return;
+    }
+    int len = pat_len(a), base = a->rkPage * RK_VIS;
+    for (int i = 0; i < RK_VIS && base + i < len; i++)
+        if (in->tx >= step_x(i) && in->tx < step_x(i) + ST_W + 1) {
+            a->rkCol = i;
+            f.down = BT_CRO;
+            rack_input(a, &f);
+            return;
+        }
+}

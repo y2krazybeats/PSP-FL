@@ -241,3 +241,18 @@ void mix_input(App *a, In *in)
             }
     }
 }
+
+void mix_touch(App *a, In *in)
+{
+    if (!(in->tDown || in->tHeld)) return;
+    int t = (in->tsx - MS_X) / MS_W;
+    if (in->tsx < MS_X || t < 0 || t >= MIX_TRACKS) return;
+    if (in->tDown) {
+        a->mxSel = t;
+        a->mxRow = -2;
+    }
+    if (in->tsy >= FD_Y - 4 && in->tsy < FD_Y + FD_H + 4) {
+        int v = (FD_Y + FD_H - 1 - in->ty) * 127 / (FD_H - 1);
+        a->proj.mix[t].vol = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v);
+    }
+}

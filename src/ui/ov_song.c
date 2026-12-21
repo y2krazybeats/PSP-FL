@@ -430,3 +430,37 @@ void share_input(App *a, In *in)
     }
     if ((in->down & BT_CRO) && s_shState == SH_ERROR && s_shNProf) share_connect(a);
 }
+
+int confirm_touch(App *a, In *in)
+{
+    if (!in->tDown) return 1;
+    int bw = 84, gap = 10, bx = CF_X + (CF_W - 3 * bw - 2 * gap) / 2, by = CF_Y + CF_H - 26;
+    for (int i = 0; i < 3; i++)
+        if (in->tx >= bx + i * (bw + gap) && in->tx < bx + i * (bw + gap) + bw && in->ty >= by && in->ty < by + 16) {
+            s_sel = i;
+            In f;
+            memset(&f, 0, sizeof(f));
+            f.down = BT_CRO;
+            confirm_input(a, &f);
+        }
+    return 1;
+}
+
+int saveas_touch(App *a, In *in)
+{
+    if (!in->tDown) return 1;
+    int y = SA_Y + TITLE_H + 4;
+    if (in->tx < SA_X || in->tx >= SA_X + SA_W || in->ty < SA_Y || in->ty >= SA_Y + SA_H) {
+        a->overlay = OV_NONE;
+        return 1;
+    }
+    int i = (in->ty - y) / SA_RH;
+    if (in->ty >= y && i >= 0 && i < SA_N) {
+        s_sel = i;
+        In f;
+        memset(&f, 0, sizeof(f));
+        f.down = BT_CRO;
+        saveas_input(a, &f);
+    }
+    return 1;
+}

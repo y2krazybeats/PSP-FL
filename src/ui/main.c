@@ -359,8 +359,32 @@ static void read_input(In *in)
     static uint32_t prev, lUsed, rUsed;
     static int repT[32];
     PadRaw p;
+    memset(&p, 0, sizeof(p));
     plat_pad(&p);
     memset(in, 0, sizeof(*in));
+    {
+        static int was, sx, sy, moved;
+        static uint32_t lastUpFrame, fr;
+        static int lastX, lastY;
+        fr++;
+        if (p.touch) {
+            if (!was) {
+                in->tDown = 1;
+                sx = p.tx, sy = p.ty, moved = 0;
+                int dx = p.tx - lastX, dy = p.ty - lastY;
+                in->tDouble = fr - lastUpFrame < 20 && dx * dx + dy * dy < 100;
+            }
+            in->tHeld = 1;
+            if ((p.tx - sx) * (p.tx - sx) + (p.ty - sy) * (p.ty - sy) > 36) moved = 1;
+        } else if (was) {
+            in->tUp = 1;
+            lastUpFrame = fr;
+            lastX = sx, lastY = sy;
+        }
+        in->tx = p.touch ? p.tx : lastX, in->ty = p.touch ? p.ty : lastY;
+        in->tsx = sx, in->tsy = sy, in->tMoved = moved;
+        was = p.touch;
+    }
     in->held = p.held;
     in->down = p.held & ~prev;
     in->up = prev & ~p.held;
@@ -375,14 +399,16 @@ static void read_input(In *in)
             if (++repT[b] >= 14 && ((repT[b] - 14) % 3) == 0) in->rep |= m;
         }
     }
-    in->L = (p.held & BT_L) != 0;
-    in->R = (p.held & BT_R) != 0;
+    in->L = (p.held & BT_L) != 0 || (p.rear & 1);
+    in->R = (p.held & BT_R) != 0 || (p.rear & 2);
     if (in->down & BT_L) lUsed = 0;
     if (in->down & BT_R) rUsed = 0;
     if ((p.held & BT_L) && (in->down & ~BT_L)) lUsed = 1;
     if ((p.held & BT_R) && (in->down & ~BT_R)) rUsed = 1;
     if ((p.held & BT_L) && (p.ax || p.ay)) lUsed = 1;
     if ((p.held & BT_R) && (p.ax || p.ay)) rUsed = 1;
+    if (p.rear & 1) lUsed = 1;
+    if (p.rear & 2) rUsed = 1;
     if ((in->up & BT_L) && !lUsed && !(p.held & BT_R)) in->lTap = 1;
     if ((in->up & BT_R) && !rUsed && !(p.held & BT_L)) in->rTap = 1;
     if ((p.held & BT_L) && (p.held & BT_R)) lUsed = rUsed = 1;
@@ -402,6 +428,7 @@ static void read_input(In *in)
 
 static void handle(App *a, In *in)
 {
+    if ((in->tDown || in->tHeld || in->tUp) && touch_handle(a, in)) return;
     if (in->L && (in->down & BT_CIR)) {
         hist_undo(a, 0);
         return;

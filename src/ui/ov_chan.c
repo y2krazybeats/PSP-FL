@@ -315,3 +315,39 @@ void chan_input(App *a, In *in)
     default: if (!a->tr.playing) audio_trigger(a->sel, 0); break;
     }
 }
+
+int chan_touch(App *a, In *in)
+{
+    Cell c[32];
+    int n = build(a, c);
+    static int drag = -1, v0;
+    if (in->tUp) {
+        drag = -1;
+        return 1;
+    }
+    if (in->tDown) {
+        if (in->tx < CW_X || in->tx >= CW_X + CW_W || in->ty < CW_Y || in->ty >= CW_Y + CW_H) {
+            a->overlay = OV_NONE;
+            return 1;
+        }
+        int i = cells_hit(c, n, in->tx, in->ty);
+        if (i < 0) return 1;
+        a->chSel = i;
+        if (c[i].kind == CK_KNOB) {
+            drag = i, v0 = c[i].v;
+            hist_push(a);
+            return 1;
+        }
+        In f;
+        memset(&f, 0, sizeof(f));
+        f.down = BT_CRO;
+        chan_input(a, &f);
+        return 1;
+    }
+    if (drag >= 0 && drag < n && c[drag].kind == CK_KNOB) {
+        int range = c[drag].mx - c[drag].mn;
+        int v = v0 + (in->tsy - in->ty) * range / 80;
+        set(a, c[drag].id, v);
+    }
+    return 1;
+}

@@ -1,0 +1,53 @@
+# Touch screen (Vita): toolbar, piano roll, playlist, rack, channel settings, menu; rear touch as R
+wait 20
+touch 380 11
+wait 5
+touch 100 100
+wait 3
+touch 150 90
+wait 3
+touch 200 110
+wait 3
+shot t01_roll_tapped
+drag 100 100 220 76 20
+wait 3
+shot t02_roll_dragged
+touch 150 90
+wait 2
+touch 150 90
+wait 5
+shot t03_roll_doubletap_delete
+rear r 50
+stick -110 60 30
+wait 45
+shot t04_rear_box
+touch 401 11
+wait 5
+touch 160 182
+wait 30
+drag 160 182 260 222 20
+wait 5
+shot t05_playlist_drag
+touch 359 11
+wait 5
+touch 154 70
+wait 30
+touch 172 70
+wait 30
+shot t055_rack_steps
+touch 100 70
+wait 2
+touch 100 70
+wait 5
+shot t06_chan_from_doubletap
+drag 89 137 89 100 15
+wait 5
+shot t07_knob_drag
+touch 10 200
+wait 3
+touch 10 10
+wait 3
+shot t08_menu
+touch 40 210
+wait 5
+shot t09_menu_item

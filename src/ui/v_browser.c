@@ -582,3 +582,20 @@ void br_input(App *a, In *in)
         s_idle = -1;
     }
 }
+
+void br_touch(App *a, In *in)
+{
+    if (!in->tDown || in->tx >= TR_X + TR_W - 6 || in->ty < TR_Y) return;
+    if (s_dirty) rebuild();
+    int i = a->brScroll + (in->ty - TR_Y) / TR_RH;
+    if (i < 0 || i >= s_count || i >= a->brScroll + TR_ROWS) return;
+    if (i != a->brSel) {
+        a->brSel = i;
+        s_idle = 0;
+        return;
+    }
+    In f;
+    memset(&f, 0, sizeof(f));
+    f.down = BT_CRO;
+    br_input(a, &f);
+}

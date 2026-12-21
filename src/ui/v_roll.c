@@ -712,3 +712,73 @@ follow:
     if (a->prTick >= a->prScroll + vt) a->prScroll = a->prTick - a->prTick % vt;
     if (a->prTick >= pt) a->prTick = 0, a->prScroll = 0;
 }
+
+static int s_drag = -1, s_dragT0, s_dragK0, s_dragTouchT, s_dragTouchK, s_delNote = -1;
+
+void roll_touch(App *a, In *in)
+{
+    Project *p = &a->proj;
+    int vt = vis_ticks(a), pt = pat_ticks(a);
+    if (in->tUp) {
+        if (s_delNote >= 0 && s_delNote < p->noteCount && !in->tMoved) {
+            hist_push(a);
+            app_lock();
+            engine_note_remove(p, s_delNote);
+            app_unlock();
+        }
+        s_drag = s_delNote = -1;
+        return;
+    }
+    int x = in->tx, y = in->ty;
+    if (x < PR_GX && y >= PR_GY && y < PR_GY + PR_ROWS * PR_KH) {
+        if (in->tDown && !a->tr.playing) audio_trigger(a->sel, a->prLowKey + PR_ROWS - 1 - (y - PR_GY) / PR_KH - DSFL_ROOT_KEY);
+        return;
+    }
+    if (x < PR_GX || x >= PR_GX + PR_GW) return;
+    int tick = a->prScroll + (x - PR_GX) * vt / PR_GW;
+    if (tick >= pt) tick = pt - 1;
+    if (a->prSnap > 1) tick -= tick % a->prSnap;
+    if (y >= PR_RY && y < PR_GY) {
+        if (in->tDown) a->prTick = tick;
+        return;
+    }
+    if (y < PR_GY || y >= PR_GY + PR_ROWS * PR_KH) return;
+    int key = a->prLowKey + PR_ROWS - 1 - (y - PR_GY) / PR_KH;
+    if (in->tDown) {
+        int rawTick = a->prScroll + (x - PR_GX) * vt / PR_GW;
+        int under = engine_note_at(p, p->curPat, a->sel, rawTick, key);
+        a->prKey = key;
+        a->prTick = under >= 0 ? p->notes[under].start : tick;
+        s_delNote = under >= 0 && in->tDouble ? under : -1;
+        if (under < 0) {
+            if (roll_sel_count(a)) roll_sel_clear(a);
+            place(a);
+            under = engine_note_at(p, p->curPat, a->sel, a->prTick, key);
+        } else {
+            if (!a->tr.playing) audio_trigger(a->sel, key - DSFL_ROOT_KEY);
+            a->prLen = p->notes[under].len;
+            a->prVel = p->notes[under].vel;
+            hist_push(a);
+        }
+        s_drag = under;
+        if (under >= 0) s_dragT0 = p->notes[under].start, s_dragK0 = p->notes[under].key;
+        s_dragTouchT = tick, s_dragTouchK = key;
+        return;
+    }
+    if (in->tHeld && in->tMoved && s_drag >= 0 && s_drag < p->noteCount) {
+        Note *n = &p->notes[s_drag];
+        int nt = s_dragT0 + (tick - s_dragTouchT), nk = s_dragK0 + (key - s_dragTouchK);
+        if (nt < 0) nt = 0;
+        if (nt + n->len > pt) nt = pt - n->len;
+        nk = nk < 0 ? 0 : nk > 127 ? 127 : nk;
+        if (nt != n->start || nk != n->key) {
+            int ok = nk != n->key;
+            app_lock();
+            n->start = (uint16_t)nt;
+            n->key = (uint8_t)nk;
+            app_unlock();
+            a->prTick = nt, a->prKey = nk;
+            if (ok && !a->tr.playing) audio_trigger(a->sel, nk - DSFL_ROOT_KEY);
+        }
+    }
+}

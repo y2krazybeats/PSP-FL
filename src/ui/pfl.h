@@ -17,6 +17,7 @@ typedef struct {
     int stickY, stickX;
     int lTap, rTap;
     int L, R;
+    int tDown, tUp, tHeld, tx, ty, tsx, tsy, tMoved, tDouble;
 } In;
 
 enum { OV_NONE = 0, OV_CHAN, OV_MENU, OV_FILES, OV_KB, OV_SYRUM, OV_HELP, OV_CHORD, OV_GB, OV_SETTINGS, OV_THEME, OV_PATMENU, OV_COLOUR, OV_USB, OV_AUTOTGT, OV_AUTO, OV_CONFIRM, OV_SAVEAS, OV_QUAD, OV_SHARE };
@@ -114,6 +115,20 @@ void share_open(App *a);
 void share_tick(App *a);
 void share_draw(App *a, Surf *s);
 void share_input(App *a, In *in);
+int touch_handle(App *a, In *in);
+void rack_touch(App *a, In *in);
+void roll_touch(App *a, In *in);
+void pl_touch(App *a, In *in);
+void br_touch(App *a, In *in);
+void mix_touch(App *a, In *in);
+int menu_touch(App *a, In *in);
+int files_touch(App *a, In *in);
+int kb_touch(App *a, In *in);
+int help_touch(App *a, In *in);
+int chan_touch(App *a, In *in);
+int quad_touch(App *a, In *in);
+int confirm_touch(App *a, In *in);
+int saveas_touch(App *a, In *in);
 void quad_open(App *a);
 void quad_draw(App *a, Surf *s);
 void quad_input(App *a, In *in);
@@ -166,6 +181,7 @@ typedef struct {
 } Cell;
 void cells_draw(Surf *s, const Cell *c, int n, int sel);
 int cells_nav(const Cell *c, int n, int sel, const In *in);
+int cells_hit(const Cell *c, int n, int x, int y);
 
 void audit_frame(void);
 void audit_obj(int x, int y, int w, int h, const char *what);

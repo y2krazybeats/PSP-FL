@@ -213,3 +213,39 @@ void quad_input(App *a, In *in)
         break;
     }
 }
+
+int quad_touch(App *a, In *in)
+{
+    Cell c[24];
+    int n = build(a, c);
+    static int drag = -1, v0;
+    if (in->tUp) {
+        drag = -1;
+        return 1;
+    }
+    if (in->tDown) {
+        if (in->tx < QW_X || in->tx >= QW_X + QW_W || in->ty < QW_Y || in->ty >= QW_Y + QW_H) {
+            if (s_pending) rerender(a);
+            a->overlay = OV_CHAN;
+            return 1;
+        }
+        int i = cells_hit(c, n, in->tx, in->ty);
+        if (i < 0) return 1;
+        s_sel = i;
+        if (c[i].kind == CK_KNOB) {
+            drag = i, v0 = c[i].v;
+            if (!s_pending) hist_push(a);
+            return 1;
+        }
+        In f;
+        memset(&f, 0, sizeof(f));
+        f.down = BT_CRO;
+        quad_input(a, &f);
+        return 1;
+    }
+    if (drag >= 0 && drag < n && c[drag].kind == CK_KNOB) {
+        int range = c[drag].mx - c[drag].mn;
+        set(a, c[drag].id, v0 + (in->tsy - in->ty) * range / 80);
+    }
+    return 1;
+}

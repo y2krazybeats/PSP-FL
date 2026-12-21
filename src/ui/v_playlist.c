@@ -678,3 +678,82 @@ void pl_input(App *a, In *in)
         }
     }
 }
+
+static int s_pdrag = -1, s_pdB0, s_pdT0, s_pdTouchB, s_pdTouchT, s_pdDel = -1;
+
+void pl_touch(App *a, In *in)
+{
+    Project *p = &a->proj;
+    sync_zoom(a);
+    if (in->tUp) {
+        if (s_pdDel >= 0 && p->clips[s_pdDel].used && !in->tMoved) {
+            hist_push(a);
+            app_lock();
+            engine_clip_remove(p, s_pdDel);
+            app_unlock();
+        }
+        s_pdrag = s_pdDel = -1;
+        return;
+    }
+    int x = in->tx, y = in->ty;
+    if (x >= PK_X && x < PK_X + PK_W - 6 && y >= IN_Y + 2 && in->tDown) {
+        int pk0 = a->plBrush - PK_VIS / 2;
+        if (pk0 > DSFL_PATTERNS - PK_VIS) pk0 = DSFL_PATTERNS - PK_VIS;
+        if (pk0 < 0) pk0 = 0;
+        int i = pk0 + (y - IN_Y - 2) / PK_RH;
+        if (i >= 0 && i < DSFL_PATTERNS) act_set_pattern(a, i);
+        return;
+    }
+    if (x >= TH_X && x < TH_X + TH_W && y >= PL_Y && in->tDown) {
+        int t = a->plTScroll + (y - PL_Y) / PL_RH;
+        if (t < DSFL_PL_TRACKS) {
+            hist_push(a);
+            p->plMute ^= (uint16_t)(1u << t);
+        }
+        return;
+    }
+    if (x < PL_GX || x >= PL_GX + PL_GW) return;
+    int bar = a->plScroll + (x - PL_GX) / PL_BW;
+    if (y >= PL_RY && y < PL_Y) {
+        if (in->tDown) {
+            p->playFrom = (uint16_t)bar;
+            app_status(a, "Song plays from here");
+        }
+        return;
+    }
+    int track = a->plTScroll + (y - PL_Y) / PL_RH;
+    if (y < PL_Y || track >= DSFL_PL_TRACKS || track >= a->plTScroll + PL_TVIS) return;
+    if (in->tDown) {
+        a->plBar = bar, a->plTrack = track;
+        int ci = engine_clip_at(p, track, bar);
+        s_pdDel = ci >= 0 && in->tDouble ? ci : -1;
+        In f;
+        memset(&f, 0, sizeof(f));
+        f.down = BT_CRO;
+        if (ci < 0) {
+            pl_input(a, &f);
+            a->plBar = bar;
+            ci = engine_clip_at(p, track, bar);
+        } else if (!(p->clips[ci].flags & CLIP_AUDIO)) {
+            a->plBrush = p->clips[ci].pat;
+            act_set_pattern(a, p->clips[ci].pat);
+        }
+        if (ci >= 0) hist_push(a);
+        s_pdrag = ci;
+        if (ci >= 0) s_pdB0 = p->clips[ci].bar, s_pdT0 = p->clips[ci].track;
+        s_pdTouchB = bar, s_pdTouchT = track;
+        return;
+    }
+    if (in->tHeld && in->tMoved && s_pdrag >= 0 && p->clips[s_pdrag].used) {
+        int nb = s_pdB0 + (bar - s_pdTouchB), nt = s_pdT0 + (track - s_pdTouchT);
+        Clip k = p->clips[s_pdrag];
+        if (nb < 0 || nt < 0 || nt >= DSFL_PL_TRACKS || (nb == k.bar && nt == k.track)) return;
+        app_lock();
+        int r = engine_clip_place(p, &k, nt, nb, s_pdrag);
+        app_unlock();
+        if (r >= 0) {
+            s_pdrag = r;
+            a->plBar = nb, a->plTrack = nt;
+        }
+    }
+}

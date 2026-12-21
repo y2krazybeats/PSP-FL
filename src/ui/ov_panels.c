@@ -451,3 +451,75 @@ void help_input(App *a, In *in)
     if (in->rep & (BT_DOWN | BT_RIGHT)) a->ovSel = (a->ovSel + 1) % NHELP;
     if (in->down & (BT_CIR | BT_CRO)) a->overlay = OV_NONE;
 }
+
+static int fake(App *a, uint32_t btn, void (*fn)(App *, In *))
+{
+    In f;
+    memset(&f, 0, sizeof(f));
+    f.down = f.rep = btn;
+    fn(a, &f);
+    return 1;
+}
+
+int menu_touch(App *a, In *in)
+{
+    if (!in->tDown) return 1;
+    int h = item_y(M_N) - MN_Y + 3;
+    if (in->tx < MN_X || in->tx >= MN_X + MN_W || in->ty < MN_Y || in->ty >= MN_Y + h) {
+        a->overlay = OV_NONE;
+        return 1;
+    }
+    for (int i = 0; i < M_N; i++) {
+        int y = item_y(i);
+        if (is_sep(i) || in->ty < y || in->ty >= y + MN_RH) continue;
+        if (i == M_BPM || i == M_SWING) {
+            a->ovSel = i;
+            return fake(a, in->tx > MN_X + MN_W / 2 ? BT_RIGHT : BT_LEFT, menu_input);
+        }
+        a->ovSel = i;
+        return fake(a, BT_CRO, menu_input);
+    }
+    return 1;
+}
+
+int files_touch(App *a, In *in)
+{
+    if (!in->tDown) return 1;
+    if (in->tx < FD_X || in->tx >= FD_X + FD_W || in->ty < FD_Y || in->ty >= FD_Y + FD_H) return fake(a, BT_CIR, files_input);
+    int y0 = FD_Y + TITLE_H + 4, r = (in->ty - y0) / 15;
+    if (in->ty < y0 || r >= FD_ROWS) return 1;
+    int i = a->ovScroll + r;
+    if (i >= s_nf) return 1;
+    if (i == a->ovSel) return fake(a, BT_CRO, files_input);
+    a->ovSel = i;
+    return 1;
+}
+
+int kb_touch(App *a, In *in)
+{
+    if (!in->tDown) return 1;
+    int y = KB_Y + TITLE_H + 6;
+    for (int r = 0; r < 4; r++)
+        for (int c = 0; c < 10; c++) {
+            int x = KB_X + 8 + c * 23, yy = y + 26 + r * 25;
+            if (in->tx >= x && in->tx < x + 21 && in->ty >= yy && in->ty < yy + 20) {
+                a->kbRow = r, a->kbCol = c;
+                return fake(a, BT_CRO, kb_input);
+            }
+        }
+    if (in->tx >= KB_X + 8 && in->tx < KB_X + KB_W - 8 && in->ty >= y && in->ty < y + 18) return fake(a, BT_START, kb_input);
+    return 1;
+}
+
+int help_touch(App *a, In *in)
+{
+    if (!in->tDown) return 1;
+    int top = HP_Y + TITLE_H + 4;
+    if (in->tx >= HP_X + 5 && in->tx < HP_X + 5 + HP_TW && in->ty >= top) {
+        int i = (in->ty - top - 3) / 18;
+        if (i >= 0 && i < NHELP) a->ovSel = i;
+        return 1;
+    }
+    if (in->tx < HP_X || in->tx >= HP_X + HP_W || in->ty < HP_Y || in->ty >= HP_Y + HP_H) a->overlay = OV_NONE;
+    return 1;
+}

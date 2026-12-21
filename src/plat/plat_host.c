@@ -14,6 +14,7 @@ static uint32_t s_wavFrames;
 static int s_waitLeft, s_holdLeft, s_running = 1;
 static uint32_t s_holdMask;
 static int s_ax, s_ay, s_stickLeft;
+static int s_tLeft, s_tTotal, s_tx0, s_ty0, s_tx1, s_ty1, s_rear, s_rearLeft;
 static char s_pendingShot[64];
 static int s_lockDepth;
 static uint16_t s_last[480 * 272];
@@ -84,6 +85,9 @@ static void save_shot(const char *name)
 static void step_script(void)
 {
     if (s_stickLeft > 0 && --s_stickLeft == 0) s_ax = s_ay = 0;
+    if (s_tLeft > 0) s_tLeft--;
+    if (s_rearLeft > 0 && --s_rearLeft == 0) s_rear = 0;
+    if (s_tLeft > 0) return;
     if (s_holdLeft > 0) {
         if (--s_holdLeft == 0) s_holdMask = 0;
         return;
@@ -111,6 +115,26 @@ static void step_script(void)
         if (!strcmp(t, "quit")) {
             s_running = 0;
             return;
+        }
+        if (!strcmp(t, "touch") || !strcmp(t, "drag")) {
+            int drag = t[0] == 'd';
+            s_tx0 = s_tx1 = atoi(strtok(NULL, " \t\r\n"));
+            s_ty0 = s_ty1 = atoi(strtok(NULL, " \t\r\n"));
+            if (drag) {
+                s_tx1 = atoi(strtok(NULL, " \t\r\n"));
+                s_ty1 = atoi(strtok(NULL, " \t\r\n"));
+            }
+            char *n = strtok(NULL, " \t\r\n");
+            s_tTotal = s_tLeft = n ? atoi(n) : 3;
+            s_waitLeft = 2;
+            return;
+        }
+        if (!strcmp(t, "rear")) {
+            char *w = strtok(NULL, " \t\r\n");
+            s_rear = (strchr(w, 'l') ? 1 : 0) | (strchr(w, 'r') ? 2 : 0);
+            char *n = strtok(NULL, " \t\r\n");
+            s_rearLeft = n ? atoi(n) : 30;
+            continue;
         }
         if (!strcmp(t, "stick")) {
             s_ax = atoi(strtok(NULL, " \t\r\n"));
@@ -145,6 +169,13 @@ void plat_pad(PadRaw *p)
 {
     step_script();
     p->held = s_holdMask;
+    p->touch = s_tLeft > 0;
+    if (p->touch && s_tTotal > 0) {
+        int k = s_tTotal - s_tLeft;
+        p->tx = s_tx0 + (s_tx1 - s_tx0) * k / (s_tTotal > 1 ? s_tTotal - 1 : 1);
+        p->ty = s_ty0 + (s_ty1 - s_ty0) * k / (s_tTotal > 1 ? s_tTotal - 1 : 1);
+    }
+    p->rear = s_rear;
     p->ax = s_ax;
     p->ay = s_ay;
 }
