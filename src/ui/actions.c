@@ -64,7 +64,7 @@ void hist_undo(App *a, int redo)
     int typesChanged = 0;
     for (int c = 0; c < DSFL_CHANNELS; c++)
         if (tmp.ch[c].type != a->proj.ch[c].type || strcmp(tmp.ch[c].samplePath, a->proj.ch[c].samplePath) ||
-            tmp.ch[c].preset != a->proj.ch[c].preset)
+            tmp.ch[c].preset != a->proj.ch[c].preset || ((tmp.ch[c].flags ^ a->proj.ch[c].flags) & CH_FLAG_REV))
             typesChanged = 1;
     typesChanged |= tmp.numChannels != a->proj.numChannels;
     app_lock();
@@ -267,7 +267,7 @@ int act_load_kit(App *a, const char *dir)
     struct dirent *e;
     while ((e = readdir(d)) && n < 40) {
         const char *dot = strrchr(e->d_name, '.');
-        if (e->d_name[0] == '.' || !dot || strcasecmp(dot, ".wav")) continue;
+        if (e->d_name[0] == '.' || !dot || (strcasecmp(dot, ".wav") && strcasecmp(dot, ".ogg"))) continue;
         snprintf(names[n++], 64, "%s", e->d_name);
     }
     closedir(d);
@@ -588,4 +588,41 @@ void act_channel_clear(App *a, int ch)
     engine_rebuild_cache(p);
     app_unlock();
     app_status(a, "Pattern steps + notes cleared");
+}
+
+void act_audio_clip(App *a, const char *path)
+{
+    Project *p = &a->proj;
+    int ch = act_add_channel(a, CH_SAMPLER, KIT_NONE);
+    if (ch < 0) return;
+    if (!act_load_sample(a, ch, path)) return;
+    uint32_t fr = audio_frames(ch), rate = audio_sample_rate(ch);
+    int bars = 1;
+    if (rate) {
+        uint64_t barFrames = (uint64_t)rate * 60u * 4u / (p->bpm ? p->bpm : 140);
+        bars = (int)((fr + barFrames - 1) / (barFrames ? barFrames : 1));
+    }
+    if (bars < 1) bars = 1;
+    if (bars > 64) bars = 64;
+    int at = -1;
+    app_lock();
+    for (int k = 0; k < DSFL_PL_TRACKS && at < 0; k++) {
+        int t = (a->plTrack + k) % DSFL_PL_TRACKS;
+        int ok = 1;
+        for (int b = a->plBar; b < a->plBar + bars && ok; b++)
+            if (engine_auto_at(p, t, b) >= 0) ok = 0;
+        if (ok && engine_clip_add_audio(p, t, a->plBar, ch, bars) >= 0) at = t;
+    }
+    app_unlock();
+    char b[72];
+    if (at < 0) {
+        snprintf(b, sizeof(b), "No room in the playlist at bar %d - loaded as a channel", a->plBar + 1);
+        app_status(a, b);
+        return;
+    }
+    a->plTrack = at;
+    act_set_screen(a, SC_PLAYLIST);
+    if (!p->songMode) p->songMode = 1;
+    snprintf(b, sizeof(b), "Audio clip on track %d, bar %d (%d bar%s) - SONG mode on", at + 1, a->plBar + 1, bars, bars == 1 ? "" : "s");
+    app_status(a, b);
 }

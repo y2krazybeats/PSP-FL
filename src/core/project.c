@@ -184,7 +184,7 @@ uint32_t project_serialize(const Project *p, uint8_t *buf, uint32_t cap)
         w8(&w, n->vel);
         w8(&w, n->ch);
         w8(&w, n->pat);
-        w8(&w, n->flags);
+        w8(&w, (uint8_t)(n->flags & ~NOTE_SEL));
     }
     chunk_end(&w, c);
 
@@ -198,7 +198,7 @@ uint32_t project_serialize(const Project *p, uint8_t *buf, uint32_t cap)
         w8(&w, cl->track);
         w8(&w, cl->pat);
         w16(&w, cl->bar);
-        w8(&w, cl->flags);
+        w8(&w, (uint8_t)(cl->flags & ~CLIP_SEL));
         w8(&w, cl->len);
         w8(&w, cl->off);
     }

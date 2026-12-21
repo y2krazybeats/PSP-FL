@@ -11,7 +11,8 @@ typedef enum {
     WAV_ERR_EMPTY,
     WAV_ERR_TOO_BIG,
     WAV_ERR_NOMEM,
-    WAV_ERR_READ
+    WAV_ERR_READ,
+    WAV_ERR_MP3
 } WavResult;
 
 typedef struct {

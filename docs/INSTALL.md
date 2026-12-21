@@ -77,6 +77,28 @@ PSP-FL runs on a modded Vita through Adrenaline, the PSP mode for the Vita.
 
 Your sounds, songs and exports go in the same `PSPFL` folder inside `ux0:pspemu/PSP/GAME/`.
 
+If USB keeps showing the wrong drive, use FTP instead: start VitaShell's FTP mode (SELECT), then
+connect to the address it shows with an FTP app on your computer (Cyberduck, FileZilla or WinSCP)
+and copy the folders over Wi-Fi.
+
+## Nintendo Switch (PPSSPP)
+
+Found and tested by [@rximooo](https://www.instagram.com/rximooo/). You need a Switch running
+Atmosphere custom firmware.
+
+1. Download PPSSPP for Switch from the [PPSSPP website](https://www.ppsspp.org/download/) and put it on
+   the SD card like any other homebrew. Start it once to check it works, then turn the Switch off.
+2. Put the SD card in your computer and open `switch/ppsspp/config/ppsspp/PSP/GAME/` (make the
+   `GAME` folder if it isn't there).
+3. Copy the `PSPFL` folder from the zip (`PSP/GAME/PSPFL`) into it.
+4. Start PPSSPP. PSP-FL is in the Games tab.
+
+The usual "make a roms folder" way of adding PSP games doesn't work for homebrew like PSP-FL; use the
+folder above.
+
+If L and R don't respond, map them in PPSSPP's Settings > Controls > Control mapping, or turn on
+the touch screen controls (tap the screen) and use the on-screen L and R.
+
 ## PPSSPP (emulator)
 
 1. Unzip the download.

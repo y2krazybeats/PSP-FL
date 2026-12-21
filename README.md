@@ -43,6 +43,7 @@ don't get touched.
 | PSP-1000 | Works, reported by a user. It has half the memory of later models, so very big projects or sample sets may hit the limit sooner. |
 | PS Vita (Adrenaline) | Works on the PS Vita 2000 (Slim), reported by a user. |
 | PPSSPP | Runs, including on Android handhelds (reported by a user on a dual-screen Android handheld). Good for trying it out before you copy it to a PSP. |
+| Nintendo Switch (PPSSPP) | Works on a Switch with Atmosphere, found by [@rximooo](https://www.instagram.com/rximooo/). Steps in [docs/INSTALL.md](docs/INSTALL.md#nintendo-switch-ppsspp). |
 
 It needs custom firmware (ARK-4 or PRO). Firmware, emulator and file-format details are in
 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md). If you try it on something that isn't tested yet,
@@ -57,6 +58,8 @@ tell us how it went in an issue.
 | START | Pattern or song mode |
 | SELECT | Menu: new, open, save, export WAV, import MIDI, USB, tempo, swing, Gross Beat, settings, themes, help |
 | L + ○ / R + ○ | Undo / redo |
+| R + analog stick | Box-select notes (piano roll) or clips (playlist) |
+| L + □ / R + □ | Duplicate the selection after itself / paste |
 | △ | Options for whatever is under the cursor |
 | Analog stick | Turns the knob or value under the cursor |
 
@@ -66,7 +69,7 @@ SELECT > How to use PSP-FL has a page of buttons for every window.
 
 | Instrument | What it does |
 |---|---|
-| Sampler | Plays any WAV. One-shots, or a slicer that chops a loop across the keys. |
+| Sampler | Plays any WAV or OGG. One-shots, or the Slicer (auto by hits, or 4 / 8 / 16 / 32 even slices) that puts a loop's slices across the keys. Reverse flips it. |
 | Synth | Two oscillators, a filter and an envelope, with presets for leads, pads, keys, plucks and basses. |
 | Wave Draw | Draw one cycle of a waveform and play it. |
 | General MIDI | All 128 General MIDI sounds (from TimGM6mb). Comes in the zip. |
@@ -81,9 +84,14 @@ SELECT > How to use PSP-FL has a page of buttons for every window.
   step, pattern length and tempo. △ on a channel opens its settings, colour and name.
 - **Piano roll:** notes, chords with the chord stamp, slides for 808 glides, ghost notes from the
   other channels. L + ←→ changes the snap and L + ✕ turns snap off, so you can slide notes off the
-  grid for a looser feel.
+  grid for a looser feel. Select a box of notes with R + stick (add L for every key, like dragging the
+  time ruler), move them with R + d-pad, duplicate with L + □ (FL's Ctrl+B), paste with R + □, make
+  them legato with L + △ (Ctrl+L), cut a note at the cursor with R + △, and zoom with L + stick.
+  ✕ on a note copies its length for the next note (or hold ✕, in Settings).
 - **Playlist:** 16 tracks and up to 256 bars. Clips show their pattern's colour and notes, tracks
-  can be muted, and automation clips draw volume, pan, filter and send curves.
+  can be muted, and automation clips draw volume, pan, filter and send curves. The same select,
+  move, duplicate and paste tools as the piano roll, R + ✕ cuts a clip in two, L + ←→ makes a clip
+  shorter or longer, and L + stick zooms. △ on a WAV in the Browser drops it in as an audio clip.
 - **Mixer:** 8 inserts and a master. Each insert has EQ, delay and reverb sends and ducking; the master
   has a soft clipper, delay and reverb.
 - **Gross Beat** on the master: TIME and VOLUME slots, a 1-bar envelope you can edit, MIX and SMOOTH.
@@ -99,7 +107,8 @@ your new sounds are at the top of the browser under Recently added.
 USB mode needs PRO or ARK custom firmware. If it doesn't start, quit PSP-FL and use the PSP's own
 Settings > USB Connection instead, same folders.
 
-PSP-FL opens 8, 16 and 24-bit and float WAVs, mono or stereo. Convert MP3s to WAV on your PC first.
+PSP-FL opens just about any WAV: 8 to 32-bit, float, ADPCM, and FL Studio's own stock and legacy
+sounds (those are Ogg Vorbis inside a WAV). OGG files work too. Convert MP3s to WAV on your PC first.
 16-bit WAVs load fastest.
 
 Kits work the same as on DS-FL: drop a kit folder into `kits/` as you downloaded it, and PSP-FL finds
@@ -118,6 +127,12 @@ their order yourself:
   extra ones.
 - Export the song or the current pattern as a WAV. Files go to `PSP/GAME/PSPFL/exports`.
 - Import MIDI turns a `.mid` into a project with your drum kit and the General MIDI sounds.
+- New song starts empty or from the starter beat, or from your own templates (Save as > template).
+- Save as > Save + collect samples puts the song and every WAV it uses in one folder in `projects`,
+  so you can move it to another PSP without losing sounds.
+- Before New song or Open replaces a song with unsaved changes, PSP-FL asks to save. If you don't, it
+  still keeps a copy as `projects/_lastsong.dsfl`. While you work it also autosaves to
+  `projects/_autosave.dsfl` every 2 minutes (Settings can turn that off).
 - If the battery drops to 5%, PSP-FL saves a `_backup` copy of your song.
 
 ## Drum kits

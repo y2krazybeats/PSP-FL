@@ -203,6 +203,16 @@ static void draw_hints(App *a, Surf *s)
         ui_hints(s, ub, 1);
         return;
     }
+    if (a->overlay == OV_CONFIRM) {
+        static const char *const cf[] = { "\x1F""pick", "\x0E""ok", "\x0F""cancel" };
+        ui_hints(s, cf, 3);
+        return;
+    }
+    if (a->overlay == OV_SAVEAS) {
+        static const char *const sa[] = { "\x1E""pick", "\x0E""ok", "\x0F""back" };
+        ui_hints(s, sa, 3);
+        return;
+    }
     if (a->overlay == OV_PATMENU) {
         static const char *const pm[] = { "\x1E""pick", "\x0E""ok", "\x0F""close" };
         ui_hints(s, pm, 3);
@@ -240,6 +250,11 @@ static void draw_hints(App *a, Surf *s)
     if (a->overlay == OV_KB) {
         static const char *const kb[] = { "\x0E""type", "\x11""delete", "\x10""space", "\x1D""done", "\x0F""cancel" };
         ui_hints(s, kb, 5);
+        return;
+    }
+    static const char *const ros[] = { "\x13+\x05""move", "\x12+\x11""duplicate", "\x13+\x11""paste", "\x0F""delete", "\x0E""deselect" };
+    if ((a->scr == SC_ROLL && roll_sel_count(a)) || (a->scr == SC_PLAYLIST && pl_sel_count(a))) {
+        ui_hints(s, ros, 5);
         return;
     }
     const char *const *t[SC_COUNT] = { br, rk, ro, pl, mx };
@@ -288,6 +303,8 @@ static void draw_all(App *a)
     case OV_USB: usb_draw(a, s); break;
     case OV_AUTOTGT: autotgt_draw(a, s); break;
     case OV_AUTO: auto_draw(a, s); break;
+    case OV_CONFIRM: confirm_draw(a, s); break;
+    case OV_SAVEAS: saveas_draw(a, s); break;
     default: break;
     }
     draw_toolbar(a, s);
@@ -385,7 +402,7 @@ static void handle(App *a, In *in)
         kb_input(a, in);
         return;
     }
-    if (in->down & BT_SQU) act_play_toggle(a);
+    if ((in->down & BT_SQU) && !((in->L || in->R) && !a->overlay && (a->scr == SC_ROLL || a->scr == SC_PLAYLIST))) act_play_toggle(a);
     if (in->down & BT_SELECT) {
         if (a->overlay == OV_MENU) a->overlay = OV_NONE;
         else {
@@ -415,6 +432,8 @@ static void handle(App *a, In *in)
     case OV_USB: usb_input(a, in); return;
     case OV_AUTOTGT: autotgt_input(a, in); return;
     case OV_AUTO: auto_input(a, in); return;
+    case OV_CONFIRM: confirm_input(a, in); return;
+    case OV_SAVEAS: saveas_input(a, in); return;
     default: break;
     }
     if (in->lTap || in->rTap) {
@@ -493,6 +512,8 @@ int main(int argc, char **argv)
     a->prSnap = DSFL_TICKS_PER_STEP;
     a->prLen = 2 * DSFL_TICKS_PER_STEP;
     a->prVel = 100;
+    a->prZoom = 2;
+    a->plZoom = 1;
     a->sndTarget = -1;
     a->mxRow = -2;
     splash(a, "Starting...");
@@ -528,6 +549,7 @@ int main(int argc, char **argv)
         app_unlock();
         plat_check_unlocked();
         battery_poll(a);
+        autosave_tick(a);
         if (a->statusT > 0) a->statusT--;
         uint32_t t1 = plat_us();
         if (frame_wanted(a, &in)) {

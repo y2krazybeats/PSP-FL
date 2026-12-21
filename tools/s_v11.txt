@@ -1,0 +1,172 @@
+# v1.1 features: piano roll select/duplicate/legato/paste/cut/zoom, playlist tools, song safety, slicer
+wait 20
+tap r
+wait 5
+tap x
+tap right
+tap right
+tap up
+tap up
+tap x
+tap right
+tap right
+tap up
+tap x
+tap right
+tap right
+tap down
+tap down
+tap down
+tap x
+wait 5
+shot v01_roll_notes
+stick -110 -60 14
+hold r 16
+wait 2
+shot v02_roll_boxing
+wait 5
+shot v03_roll_selected
+hold l sq 3
+wait 5
+shot v04_roll_duplicated
+hold l tri 3
+wait 5
+shot v05_roll_legato
+tap right
+tap right
+hold r tri 3
+wait 5
+shot v06_roll_cut
+stick 110 0 10
+hold l 12
+wait 5
+shot v07_roll_zoom
+tap o
+wait 5
+shot v08_roll_deleted
+tap x
+wait 3
+tap x
+tap left
+tap left
+tap left
+tap left
+tap left
+tap left
+tap left
+tap left
+hold l tri 3
+wait 5
+shot v09_roll_legato_one
+stick -110 -110 40
+hold r l 40
+wait 30
+shot v10_roll_timebox
+wait 15
+hold r sq 3
+wait 5
+shot v11_roll_paste
+tap r
+wait 5
+tap x
+tap right
+tap x
+tap down
+tap left
+tap left
+tap left
+tap left
+tap left
+tap left
+tap left
+tap left
+tap left
+tap left
+tap left
+tap x
+wait 3
+shot v12_pl_clips
+stick 110 -110 40
+hold r 40
+wait 25
+shot v13_pl_box
+wait 20
+hold l sq 3
+wait 5
+shot v14_pl_dup
+tap right
+hold r x 3
+wait 5
+shot v15_pl_cut
+stick -110 0 10
+hold l 12
+wait 5
+shot v16_pl_zoom
+hold l right 3
+wait 5
+shot v17_pl_len
+tap select
+wait 3
+tap down
+tap down
+tap down
+tap x
+wait 3
+shot v18_saveas
+tap o
+wait 2
+tap up
+tap up
+tap up
+tap x
+wait 3
+shot v19_confirm
+tap right
+tap x
+wait 5
+shot v20_newsong_list
+tap x
+wait 20
+shot v21_empty_song
+tap l
+wait 3
+tap l
+wait 3
+tap l
+wait 5
+shot v22_browser
+tap down
+tap down
+tap down
+tap down
+wait 3
+tap tri
+wait 10
+shot v23_audio_clip
+tap l
+tap l
+wait 5
+shot v24_rack_newch
+tap tri
+wait 5
+tap down
+tap down
+wait 2
+shot v25_chan_slicer_focus
+tap x
+wait 10
+shot v26_chan_sliced_auto
+tap x
+wait 10
+shot v27_chan_sliced_4
+tap right
+tap x
+wait 10
+shot v28_chan_reversed
+tap o
+tap r
+wait 5
+tap o
+tap x
+wait 5
+shot v29_roll_slices

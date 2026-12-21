@@ -17,10 +17,14 @@ static int s_cwh = 222;
 
 enum {
     K_SOUND = 1, K_TRACK, K_VOL, K_PAN, K_PITCH, K_FINE, K_DRIVE, K_ATK, K_DEC, K_SUS, K_REL, K_CUT, K_RES, K_ARP, K_RATE, K_OCT, B_MUTE,
-    B_SOLO, B_NAME, B_CLONE, B_CLEAR, B_DEL, B_SYRUM, B_COLOR
+    B_SOLO, B_NAME, B_CLONE, B_CLEAR, B_DEL, B_SYRUM, B_COLOR, K_SLICE, K_REV
 };
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+static const int k_sliceModes[] = { 0, 4, 8, 16, 32 };
+#define N_SLICE_MODES 5
+static int8_t s_sliceMode[DSFL_CHANNELS];
 
 static const char *type_name(const Channel *c)
 {
@@ -88,7 +92,23 @@ static int build(App *a, Cell *c)
     row(r1, 5, CY + 72);
     int env = ch->type == CH_SYNTH || ch->type == CH_ROMPLER || ch->type == CH_DRAW;
     int arp = ch->type != CH_SAMPLER && ch->type != CH_SLICER;
-    s_cwh = (env || arp) ? 222 : 174;
+    int smp = !arp;
+    s_cwh = 222;
+    if (smp) {
+        int w = (CXW - 8) / 2;
+        memset(&c[n], 0, sizeof(Cell) * 2);
+        c[n].kind = CK_WIDE, c[n].id = K_SLICE, c[n].label = "Slicer";
+        c[n].x = (int16_t)CX0, c[n].y = (int16_t)(CY + 128), c[n].w = (int16_t)w, c[n].h = 16;
+        if (ch->type == CH_SLICER) {
+            int m = s_sliceMode[a->sel];
+            snprintf(c[n].val, sizeof(c[n].val), m ? "%d even slices" : "%d slices (auto)", ch->nSlices);
+        } else snprintf(c[n].val, sizeof(c[n].val), "off");
+        n++;
+        c[n].kind = CK_WIDE, c[n].id = K_REV, c[n].label = "Reverse";
+        c[n].x = (int16_t)(CX0 + w + 8), c[n].y = (int16_t)(CY + 128), c[n].w = (int16_t)(CXW - w - 8), c[n].h = 16;
+        snprintf(c[n].val, sizeof(c[n].val), "%s", (ch->flags & CH_FLAG_REV) ? "on" : "off");
+        n++;
+    }
     if (env || arp) {
         Cell *r2 = &c[n];
         int m = 0;
@@ -166,6 +186,12 @@ static void display(App *a, Surf *s, int x, int y, int w, int h)
     }
     const int8_t *wv = audio_wave(a->sel);
     if (wv) ui_wave16(s, x + 2, y + 2, w - 4, h - 4, wv, C_GREEN);
+    uint32_t tot = audio_slice_frames(a->sel);
+    if (ch->type == CH_SLICER && tot)
+        for (int i = 1; i < ch->nSlices && i < DSFL_SLICES; i++) {
+            int lx = x + 2 + (int)((uint64_t)ch->slice[i] * (uint32_t)(w - 4) / tot);
+            if (lx > x + 2 && lx < x + w - 2) gfx_vline(s, lx, y + 2, h - 4, C_ACCENT);
+        }
 }
 
 void chan_draw(App *a, Surf *s)
@@ -233,6 +259,40 @@ void chan_input(App *a, In *in)
     case K_TRACK:
         hist_push(a);
         set(a, K_TRACK, (ch->mixTrack + 1) % (DSFL_MIX_INSERTS + 1));
+        break;
+    case K_SLICE: {
+        if (!audio_frames(a->sel)) {
+            app_status(a, "Load a sample first");
+            break;
+        }
+        hist_push(a);
+        int m = ch->type == CH_SLICER ? s_sliceMode[a->sel] + 1 : 0;
+        if (m >= N_SLICE_MODES) {
+            audio_slicer_off(a->sel);
+            s_sliceMode[a->sel] = 0;
+            app_status(a, "Slicer off - plays the whole sample");
+            break;
+        }
+        s_sliceMode[a->sel] = (int8_t)m;
+        int got = audio_slicer_make(a->sel, k_sliceModes[m]);
+        char b[64], kn[8], kn2[8];
+        if (m == 0 && got < 2) {
+            s_sliceMode[a->sel] = 2;
+            got = audio_slicer_make(a->sel, k_sliceModes[2]);
+            snprintf(b, sizeof(b), "No clear hits - cut into %d even slices (%s up)", got, key_name(DSFL_ROOT_KEY, kn));
+        } else if (got > 0)
+            snprintf(b, sizeof(b), "%d slices on %s - %s, play them in the piano roll", got, key_name(DSFL_ROOT_KEY, kn),
+                key_name(DSFL_ROOT_KEY + got - 1, kn2));
+        else snprintf(b, sizeof(b), "Couldn't slice this sample");
+        app_status(a, b);
+        break;
+    }
+    case K_REV:
+        hist_push(a);
+        if (audio_reverse(a->sel)) {
+            app_status(a, (ch->flags & CH_FLAG_REV) ? "Reversed" : "Reverse off");
+            if (!a->tr.playing) audio_trigger(a->sel, 0);
+        } else app_status(a, "Reverse works on WAVs you loaded");
         break;
     case B_SYRUM:
         a->overlay = OV_SYRUM;

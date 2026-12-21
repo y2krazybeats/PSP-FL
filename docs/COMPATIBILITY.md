@@ -37,6 +37,7 @@ Connection instead. Everything else works the same.
 | PPSSPP (Windows, Mac, Linux) | Runs | Good for trying it out. Timing and latency feel different from a real PSP. |
 | PPSSPP (Android phones and handhelds) | Works | Reported running by a user on a dual-screen Android handheld. |
 | PPSSPP (iOS) | Should run | Not tested yet. |
+| PPSSPP (Nintendo Switch, Atmosphere) | Works | Found and tested by [@rximooo](https://www.instagram.com/rximooo/). See [INSTALL.md](INSTALL.md#nintendo-switch-ppsspp). L and R may need mapping in PPSSPP's controls. |
 
 USB mode doesn't do anything in an emulator: put sounds straight into the `PSPFL` folder on your
 computer.
@@ -55,6 +56,9 @@ extra ones.
 
 | File | Works |
 |---|---|
-| WAV, 8 / 16 / 24-bit or 32-bit float, mono or stereo | Yes (16-bit loads fastest) |
+| WAV, 8 / 16 / 24 / 32-bit or 32 / 64-bit float, mono, stereo or more channels | Yes (16-bit loads fastest) |
+| WAV with IMA or Microsoft ADPCM, A-law or u-law | Yes |
+| FL Studio's own WAVs (stock and legacy packs, which are Ogg Vorbis inside) | Yes |
+| OGG (Ogg Vorbis) | Yes |
 | MIDI (`.mid`) | Yes, with SELECT > Import MIDI |
-| MP3, M4A, FLAC, OGG | No: convert to WAV on your computer first |
+| MP3 (also MP3 saved as .wav), M4A, FLAC | No: convert to WAV on your computer first |

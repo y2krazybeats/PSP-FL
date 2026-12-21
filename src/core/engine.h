@@ -27,8 +27,10 @@
 
 #define CH_FLAG_MONO 1
 #define CH_FLAG_BOUNCE 2
+#define CH_FLAG_REV 4
 
 #define NOTE_SLIDE 1
+#define NOTE_SEL 0x80
 
 enum { CH_SAMPLER = 0, CH_SYNTH, CH_ROMPLER, CH_SLICER = 4, CH_DRAW, CH_SYRUM, CH_TYPES };
 #define DRAW_N 64
@@ -38,6 +40,7 @@ enum { KIT_808 = 0, KIT_KICK, KIT_CLAP, KIT_HAT, KIT_SNARE, KIT_PERC, KIT_COUNT,
 enum { SP_OSC1 = 0, SP_OSC2, SP_OCT2, SP_DETUNE, SP_MIX, SP_CUT, SP_RES, SP_ENV, SP_ATK, SP_DEC, SP_SUS, SP_REL, SP_COUNT };
 
 #define CLIP_AUDIO 1
+#define CLIP_SEL 0x80
 
 typedef struct {
     uint8_t on;

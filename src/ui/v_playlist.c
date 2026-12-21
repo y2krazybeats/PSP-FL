@@ -16,8 +16,10 @@
 #define PL_RH 20
 #define PL_TVIS 10
 #define PK_VIS 16
-#define PL_BW 16
-#define PL_VIS 20
+static const int k_plBw[3] = { 8, 16, 32 };
+static int s_bw = 16;
+#define PL_BW s_bw
+#define PL_VIS (PL_GW / s_bw)
 
 static int clip_here(App *a) { return engine_clip_at(&a->proj, a->plTrack, a->plBar); }
 
@@ -126,12 +128,123 @@ static void track_name(const Project *p, int t, char *b, int n)
 
 static Col clip_col(const Project *p, const Clip *c) { return (c->flags & CLIP_AUDIO) ? HEXC(0x4E7A8C) : PAT_COL(p->pat[c->pat].color); }
 
+static struct {
+    int on, allTracks, aBar, aTrack;
+} s_box;
+static Clip s_clipb[64];
+static int s_clipbN;
+
+static void sync_zoom(App *a)
+{
+    if (a->plZoom < 0 || a->plZoom > 2) a->plZoom = 1;
+    s_bw = k_plBw[a->plZoom];
+    if (a->plScroll > DSFL_PL_BARS - PL_VIS) a->plScroll = DSFL_PL_BARS - PL_VIS;
+    if (a->plScroll < 0) a->plScroll = 0;
+}
+
+int pl_sel_count(App *a)
+{
+    int k = 0;
+    for (int i = 0; i < DSFL_MAX_CLIPS; i++) k += a->proj.clips[i].used && (a->proj.clips[i].flags & CLIP_SEL);
+    return k;
+}
+
+static void sel_clear(App *a)
+{
+    for (int i = 0; i < DSFL_MAX_CLIPS; i++) a->proj.clips[i].flags &= (uint8_t)~CLIP_SEL;
+}
+
+static void box_range(App *a, int *b0, int *b1, int *t0, int *t1)
+{
+    *b0 = s_box.aBar < a->plBar ? s_box.aBar : a->plBar;
+    *b1 = s_box.aBar > a->plBar ? s_box.aBar : a->plBar;
+    *t0 = s_box.allTracks ? 0 : s_box.aTrack < a->plTrack ? s_box.aTrack : a->plTrack;
+    *t1 = s_box.allTracks ? DSFL_PL_TRACKS - 1 : s_box.aTrack > a->plTrack ? s_box.aTrack : a->plTrack;
+}
+
+static void box_apply(App *a)
+{
+    Project *p = &a->proj;
+    int b0, b1, t0, t1;
+    box_range(a, &b0, &b1, &t0, &t1);
+    for (int i = 0; i < DSFL_MAX_CLIPS; i++) {
+        Clip *c = &p->clips[i];
+        if (!c->used) continue;
+        int in = c->track >= t0 && c->track <= t1 && c->bar <= b1 && c->bar + engine_clip_bars(p, c) > b0;
+        c->flags = (uint8_t)(in ? c->flags | CLIP_SEL : c->flags & ~CLIP_SEL);
+    }
+}
+
+static int fits(const Project *p, int track, int bar, int bars)
+{
+    if (track < 0 || track >= DSFL_PL_TRACKS || bar < 0 || bar + bars > DSFL_PL_BARS) return 0;
+    for (int i = 0; i < DSFL_MAX_CLIPS; i++) {
+        const Clip *c = &p->clips[i];
+        if (!c->used || (c->flags & CLIP_SEL) || c->track != track) continue;
+        if (bar < c->bar + engine_clip_bars(p, c) && c->bar < bar + bars) return 0;
+    }
+    for (int b = bar; b < bar + bars; b++)
+        if (engine_auto_at(p, track, b) >= 0) return 0;
+    return 1;
+}
+
+static int move_sel(App *a, int db, int dt)
+{
+    Project *p = &a->proj;
+    for (int i = 0; i < DSFL_MAX_CLIPS; i++) {
+        const Clip *c = &p->clips[i];
+        if (c->used && (c->flags & CLIP_SEL) && !fits(p, c->track + dt, c->bar + db, engine_clip_bars(p, c))) return 0;
+    }
+    for (int i = 0; i < DSFL_MAX_CLIPS; i++) {
+        Clip *c = &p->clips[i];
+        if (c->used && (c->flags & CLIP_SEL)) c->track = (uint8_t)(c->track + dt), c->bar = (uint16_t)(c->bar + db);
+    }
+    return 1;
+}
+
+static void copy_sel(App *a)
+{
+    Project *p = &a->proj;
+    int b0 = 1 << 30, t0 = 99;
+    s_clipbN = 0;
+    for (int i = 0; i < DSFL_MAX_CLIPS && s_clipbN < 64; i++) {
+        const Clip *c = &p->clips[i];
+        if (!c->used || !(c->flags & CLIP_SEL)) continue;
+        s_clipb[s_clipbN++] = *c;
+        if (c->bar < b0) b0 = c->bar;
+        if (c->track < t0) t0 = c->track;
+    }
+    for (int i = 0; i < s_clipbN; i++) {
+        s_clipb[i].bar = (uint16_t)(s_clipb[i].bar - b0);
+        s_clipb[i].track = (uint8_t)(s_clipb[i].track - t0);
+        s_clipb[i].flags &= (uint8_t)~CLIP_SEL;
+    }
+}
+
+static int paste_clips(App *a, const Clip *src, int n, int bar, int track)
+{
+    Project *p = &a->proj;
+    sel_clear(a);
+    for (int i = 0; i < n; i++)
+        if (!fits(p, track + src[i].track, bar + src[i].bar, engine_clip_bars(p, &src[i]))) return -1;
+    int added = 0;
+    for (int i = 0; i < n; i++) {
+        Clip k = src[i];
+        k.flags = (uint8_t)(k.flags | CLIP_SEL);
+        if (engine_clip_place(p, &k, track + src[i].track, bar + src[i].bar, -1) >= 0) added++;
+    }
+    return added;
+}
+
 void pl_draw(App *a, Surf *s)
 {
     Project *p = &a->proj;
+    sync_zoom(a);
     preview_build(p, (uint32_t)a->frame);
     char b[48], right[48];
-    snprintf(right, sizeof(right), "song %d bars   plays from bar %d", engine_song_bars(p), p->playFrom + 1);
+    int nsel = pl_sel_count(a);
+    if (nsel) snprintf(right, sizeof(right), "song %d bars   %d clip%s selected", engine_song_bars(p), nsel, nsel == 1 ? "" : "s");
+    else snprintf(right, sizeof(right), "song %d bars   plays from bar %d", engine_song_bars(p), p->playFrom + 1);
     ui_window(s, WIN_X, WIN_Y, WIN_W, WIN_H, "Playlist - Arrangement", right);
     if (a->tr.playing && p->songMode) {
         int bar = a->tr.bar;
@@ -157,9 +270,10 @@ void pl_draw(App *a, Surf *s)
     ui_scroll(s, PK_X + PK_W - 6, IN_Y + 2, PK_VIS * PK_RH, pk0, PK_VIS, DSFL_PATTERNS);
 
     gfx_fill(s, PL_GX, PL_RY, PL_GW, 10, HEXC(0x2B3337));
+    int every = PL_BW >= 32 ? 1 : PL_BW >= 16 ? 4 : 8;
     for (int i = 0; i < PL_VIS; i++) {
         int bar = a->plScroll + i, x = PL_GX + i * PL_BW;
-        if (bar % 4 == 0) {
+        if (bar % every == 0) {
             snprintf(b, sizeof(b), "%d", bar + 1);
             ui_text_box(s, F_SMALL, x + 5, PL_RY, 20, 10, b, C_TEXT, AL_L);
         } else gfx_vline(s, x, PL_RY + 7, 3, HEXC(0x6E7A82));
@@ -205,6 +319,7 @@ void pl_draw(App *a, Surf *s)
         int cx0 = x0 < PL_GX ? PL_GX : x0, cx1 = x1 > PL_GX + PL_GW ? PL_GX + PL_GW : x1;
         int y = PL_Y + (c->track - a->plTScroll) * PL_RH, audio = (c->flags & CLIP_AUDIO) != 0;
         Col col = clip_col(p, c);
+        if (c->flags & CLIP_SEL) col = gfx_mix(col, HEXC(0xF7A445), 9);
         gfx_round(s, cx0, y + 1, cx1 - cx0, PL_RH - 2, gfx_mix(col, HEXC(0x000000), 6));
         gfx_fill(s, cx0 + 1, y + 2, cx1 - cx0 - 2, 10, col);
         gfx_fill(s, cx0 + 1, y + 12, cx1 - cx0 - 2, PL_RH - 15, gfx_mix(col, HEXC(0xFFFFFF), 5));
@@ -241,6 +356,21 @@ void pl_draw(App *a, Surf *s)
             prev = yy;
         }
     }
+    if (s_box.on) {
+        int b0, b1, t0, t1;
+        box_range(a, &b0, &b1, &t0, &t1);
+        if (b0 < a->plScroll) b0 = a->plScroll;
+        if (b1 >= a->plScroll + PL_VIS) b1 = a->plScroll + PL_VIS - 1;
+        if (t0 < a->plTScroll) t0 = a->plTScroll;
+        if (t1 >= a->plTScroll + PL_TVIS) t1 = a->plTScroll + PL_TVIS - 1;
+        if (b1 >= b0 && t1 >= t0) {
+            int x0 = PL_GX + (b0 - a->plScroll) * PL_BW, x1 = PL_GX + (b1 + 1 - a->plScroll) * PL_BW;
+            int y0 = PL_Y + (t0 - a->plTScroll) * PL_RH, y1 = PL_Y + (t1 + 1 - a->plTScroll) * PL_RH;
+            gfx_blend(s, x0, y0, x1 - x0, y1 - y0, C_ACCENT, 3);
+            gfx_rect(s, x0, y0, x1 - x0, y1 - y0, C_ACCENT);
+            gfx_blend(s, x0, PL_RY, x1 - x0, 10, C_ACCENT, 8);
+        }
+    }
     if (a->plBar >= a->plScroll && a->plBar < a->plScroll + PL_VIS) {
         int x = PL_GX + (a->plBar - a->plScroll) * PL_BW, y = PL_Y + (a->plTrack - a->plTScroll) * PL_RH;
         int ci = clip_here(a), ai = engine_auto_at(p, a->plTrack, a->plBar);
@@ -267,11 +397,92 @@ static void follow_track(App *a)
     if (a->plTrack >= a->plTScroll + PL_TVIS) a->plTScroll = a->plTrack - PL_TVIS + 1;
 }
 
+static void keep_bar_visible(App *a)
+{
+    if (a->plBar < a->plScroll + 1 && a->plScroll > 0) a->plScroll = a->plBar > 0 ? a->plBar - 1 : 0;
+    if (a->plBar > a->plScroll + PL_VIS - 3) a->plScroll = a->plBar - PL_VIS + 3;
+    if (a->plScroll > DSFL_PL_BARS - PL_VIS) a->plScroll = DSFL_PL_BARS - PL_VIS;
+    if (a->plScroll < 0) a->plScroll = 0;
+}
+
 void pl_input(App *a, In *in)
 {
     Project *p = &a->proj;
+    sync_zoom(a);
     int ci = clip_here(a);
+    int nsel = pl_sel_count(a);
+    if (s_box.on && !in->R) {
+        s_box.on = 0;
+        int k = pl_sel_count(a);
+        copy_sel(a);
+        char b[64];
+        if (k) snprintf(b, sizeof(b), "%d clip%s selected + copied   (\x13+\x11 paste)", k, k == 1 ? "" : "s");
+        else snprintf(b, sizeof(b), "Nothing in the box");
+        app_status(a, b);
+    }
+    if (in->R && (in->stickX || in->stickY)) {
+        if (!s_box.on) {
+            s_box.on = 1;
+            s_box.aBar = a->plBar;
+            s_box.aTrack = a->plTrack;
+            sel_clear(a);
+        }
+        s_box.allTracks = in->L;
+        int b = a->plBar + in->stickX, t = a->plTrack + in->stickY;
+        a->plBar = b < 0 ? 0 : b > DSFL_PL_BARS - 1 ? DSFL_PL_BARS - 1 : b;
+        a->plTrack = t < 0 ? 0 : t > DSFL_PL_TRACKS - 1 ? DSFL_PL_TRACKS - 1 : t;
+        box_apply(a);
+        follow_track(a);
+        keep_bar_visible(a);
+        return;
+    }
+    if (in->L && in->R && (in->down & BT_SQU)) {
+        for (int i = 0; i < DSFL_MAX_CLIPS; i++)
+            if (p->clips[i].used) p->clips[i].flags |= CLIP_SEL;
+        copy_sel(a);
+        char b[48];
+        snprintf(b, sizeof(b), "All %d clips selected + copied", pl_sel_count(a));
+        app_status(a, b);
+        return;
+    }
     if (in->R) {
+        if (in->down & BT_SQU) {
+            if (!s_clipbN) app_status(a, "Clipboard is empty - select clips with \x13+\x06 first");
+            else {
+                hist_push(a);
+                app_lock();
+                int n = paste_clips(a, s_clipb, s_clipbN, a->plBar, a->plTrack);
+                app_unlock();
+                app_status(a, n < 0 ? "No room to paste here" : "Pasted");
+            }
+            return;
+        }
+        if ((in->down & BT_CRO) && ci >= 0) {
+            hist_push(a);
+            app_lock();
+            int r = engine_clip_split(p, ci, a->plBar);
+            app_unlock();
+            app_status(a, r >= 0 ? "Clip cut in two" : "Move inside the clip (not its first bar) to cut it");
+            return;
+        }
+        if (nsel && (in->rep & (BT_LEFT | BT_RIGHT | BT_UP | BT_DOWN))) {
+            int db = (in->rep & BT_RIGHT) ? 1 : (in->rep & BT_LEFT) ? -1 : 0;
+            int dt = (in->rep & BT_DOWN) ? 1 : (in->rep & BT_UP) ? -1 : 0;
+            if (in->down & (BT_LEFT | BT_RIGHT | BT_UP | BT_DOWN)) hist_push(a);
+            app_lock();
+            int ok = move_sel(a, db, dt);
+            app_unlock();
+            if (ok) {
+                a->plBar += db;
+                a->plTrack += dt;
+                if (a->plBar < 0) a->plBar = 0;
+                if (a->plTrack < 0) a->plTrack = 0;
+                if (a->plTrack >= DSFL_PL_TRACKS) a->plTrack = DSFL_PL_TRACKS - 1;
+                follow_track(a);
+                keep_bar_visible(a);
+            }
+            return;
+        }
         if (ci >= 0 && (in->rep & (BT_LEFT | BT_RIGHT | BT_UP | BT_DOWN))) {
             Clip k = p->clips[ci];
             int nb = k.bar + ((in->rep & BT_RIGHT) ? 1 : (in->rep & BT_LEFT) ? -1 : 0);
@@ -291,6 +502,64 @@ void pl_input(App *a, In *in)
         return;
     }
     if (in->L) {
+        if (in->stickX) {
+            static int zacc;
+            zacc += in->stickX;
+            if (zacc >= 2 || zacc <= -2) {
+                int z = a->plZoom + (zacc > 0 ? 1 : -1);
+                zacc = 0;
+                if (z >= 0 && z <= 2) {
+                    a->plZoom = z;
+                    sync_zoom(a);
+                    keep_bar_visible(a);
+                    char b[32];
+                    snprintf(b, sizeof(b), "Zoom: %d bars on screen", PL_VIS);
+                    app_status(a, b);
+                }
+            }
+        }
+        if (in->down & BT_SQU) {
+            int b0 = 1 << 30, b1 = 0;
+            if (!nsel && ci >= 0) p->clips[ci].flags |= CLIP_SEL;
+            for (int i = 0; i < DSFL_MAX_CLIPS; i++) {
+                const Clip *c = &p->clips[i];
+                if (!c->used || !(c->flags & CLIP_SEL)) continue;
+                if (c->bar < b0) b0 = c->bar;
+                if (c->bar + engine_clip_bars(p, c) > b1) b1 = c->bar + engine_clip_bars(p, c);
+            }
+            if (b1 <= b0) {
+                app_status(a, "Select clips (\x13+\x06) or stand on one to duplicate");
+                return;
+            }
+            copy_sel(a);
+            int t0 = 99;
+            for (int i = 0; i < DSFL_MAX_CLIPS; i++)
+                if (p->clips[i].used && (p->clips[i].flags & CLIP_SEL) && p->clips[i].track < t0) t0 = p->clips[i].track;
+            hist_push(a);
+            app_lock();
+            int n = paste_clips(a, s_clipb, s_clipbN, b1, t0);
+            app_unlock();
+            if (n < 0) app_status(a, "No room after the selection");
+            else {
+                a->plBar = b1;
+                keep_bar_visible(a);
+                app_status(a, "Duplicated");
+            }
+            return;
+        }
+        if (ci >= 0 && (in->rep & (BT_LEFT | BT_RIGHT))) {
+            int bars = engine_clip_bars(p, &p->clips[ci]) + ((in->rep & BT_RIGHT) ? 1 : -1);
+            if (bars >= 1) {
+                if (in->down & (BT_LEFT | BT_RIGHT)) hist_push(a);
+                app_lock();
+                int ok = engine_clip_resize(p, ci, bars);
+                app_unlock();
+                char b[40];
+                if (ok) snprintf(b, sizeof(b), "Clip length: %d bar%s", bars, bars == 1 ? "" : "s");
+                else snprintf(b, sizeof(b), "No room to make it longer");
+                app_status(a, b);
+            }
+        }
         if (in->rep & BT_UP) a->plBrush = (a->plBrush + DSFL_PATTERNS - 1) % DSFL_PATTERNS;
         if (in->rep & BT_DOWN) a->plBrush = (a->plBrush + 1) % DSFL_PATTERNS;
         if (in->rep & (BT_UP | BT_DOWN)) act_set_pattern(a, a->plBrush);
@@ -319,9 +588,7 @@ void pl_input(App *a, In *in)
     follow_track(a);
     if (in->rep & BT_LEFT && a->plBar > 0) a->plBar--;
     if (in->rep & BT_RIGHT && a->plBar < DSFL_PL_BARS - 1) a->plBar++;
-    if (a->plBar < a->plScroll + 1 && a->plScroll > 0) a->plScroll = a->plBar > 0 ? a->plBar - 1 : 0;
-    if (a->plBar > a->plScroll + PL_VIS - 3) a->plScroll = a->plBar - PL_VIS + 3;
-    if (a->plScroll > DSFL_PL_BARS - PL_VIS) a->plScroll = DSFL_PL_BARS - PL_VIS;
+    keep_bar_visible(a);
     ci = clip_here(a);
     int ai = ci < 0 ? engine_auto_at(p, a->plTrack, a->plBar) : -1;
     if (ai >= 0) {
@@ -350,6 +617,22 @@ void pl_input(App *a, In *in)
                 }
             }
         }
+        return;
+    }
+    if ((in->down & BT_CRO) && nsel && ci < 0) {
+        sel_clear(a);
+        app_status(a, "Selection cleared");
+        return;
+    }
+    if ((in->down & BT_CIR) && nsel) {
+        hist_push(a);
+        app_lock();
+        for (int i = 0; i < DSFL_MAX_CLIPS; i++)
+            if (p->clips[i].used && (p->clips[i].flags & CLIP_SEL)) engine_clip_remove(p, i);
+        app_unlock();
+        char b[40];
+        snprintf(b, sizeof(b), "%d clip%s deleted", nsel, nsel == 1 ? "" : "s");
+        app_status(a, b);
         return;
     }
     if (in->down & BT_CRO) {

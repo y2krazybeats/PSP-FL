@@ -19,7 +19,8 @@ typedef struct {
     int L, R;
 } In;
 
-enum { OV_NONE = 0, OV_CHAN, OV_MENU, OV_FILES, OV_KB, OV_SYRUM, OV_HELP, OV_CHORD, OV_GB, OV_SETTINGS, OV_THEME, OV_PATMENU, OV_COLOUR, OV_USB, OV_AUTOTGT, OV_AUTO };
+enum { OV_NONE = 0, OV_CHAN, OV_MENU, OV_FILES, OV_KB, OV_SYRUM, OV_HELP, OV_CHORD, OV_GB, OV_SETTINGS, OV_THEME, OV_PATMENU, OV_COLOUR, OV_USB, OV_AUTOTGT, OV_AUTO, OV_CONFIRM, OV_SAVEAS };
+enum { P_NEW = 0, P_OPEN, P_MIDI, P_OPENFILE };
 enum { COL_CHANNEL = 0, COL_PATTERN, COL_TRACK };
 
 #define TB_H 22
@@ -64,8 +65,8 @@ typedef struct {
     Surf s;
 
     int rkRow, rkCol, rkScroll, rkPage;
-    int prKey, prTick, prLowKey, prScroll, prSnap, prLen, prVel;
-    int plTrack, plBar, plScroll, plBrush, plTScroll;
+    int prKey, prTick, prLowKey, prScroll, prSnap, prLen, prVel, prZoom;
+    int plTrack, plBar, plScroll, plBrush, plTScroll, plZoom;
     int mxSel, mxRow;
     int brSel, brScroll;
     int syPage, sySel;
@@ -97,6 +98,17 @@ void act_new_project(App *a);
 void act_save(App *a, int asNew);
 void act_open(App *a, const char *file);
 void act_export(App *a, int song);
+void act_audio_clip(App *a, const char *path);
+void song_guard(App *a, int what, const char *file);
+void confirm_draw(App *a, Surf *s);
+void confirm_input(App *a, In *in);
+void saveas_open(App *a);
+void saveas_draw(App *a, Surf *s);
+void saveas_input(App *a, In *in);
+void act_new_from(App *a, int which, const char *tmpl);
+void act_save_template(App *a, const char *name);
+void act_collect(App *a, const char *name);
+void autosave_tick(App *a);
 void act_project_changed(App *a, const char *msg);
 void act_channel_delete(App *a, int ch);
 void act_channel_dup(App *a, int ch);
@@ -185,6 +197,9 @@ void syr_input(App *a, In *in);
 void help_draw(App *a, Surf *s);
 void help_input(App *a, In *in);
 void roll_enter(App *a);
+int roll_sel_count(App *a);
+void roll_sel_clear(App *a);
+int pl_sel_count(App *a);
 void gb_open(App *a);
 void gb_draw(App *a, Surf *s);
 void gb_input(App *a, In *in);
@@ -195,12 +210,12 @@ int chord_count(void);
 int chord_notes(int i, int8_t *iv);
 const char *chord_name(int i);
 
-enum { KB_PROJECT = 0, KB_CHANNEL, KB_PATTERN, KB_TRACK };
+enum { KB_PROJECT = 0, KB_CHANNEL, KB_PATTERN, KB_TRACK, KB_TEMPLATE, KB_COLLECT };
 
 typedef struct { uint32_t handleUs, drawUs, presentUs; int fps10, audioPct, valid; } UiPerf;
 const UiPerf *ui_perf(void);
 
-typedef struct { int buf, light, voices, cpu, fps30, saver, perf, dead, knobDpad, theme; } Settings;
+typedef struct { int buf, light, voices, cpu, fps30, saver, perf, dead, knobDpad, theme, noteCopyHold, autosave; } Settings;
 void autotgt_open(App *a);
 void autotgt_draw(App *a, Surf *s);
 void autotgt_input(App *a, In *in);

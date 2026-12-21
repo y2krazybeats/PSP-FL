@@ -9,7 +9,7 @@ G="$D/PSP/GAME/PSPFL"
 mkdir -p "$G"
 cp EBOOT.PBP "$G/"
 cp -r data/PSPFL/. "$G/"
-for d in samples projects exports midi; do mkdir -p "$G/$d"; done
+for d in samples projects exports midi templates; do mkdir -p "$G/$d"; done
 printf 'Put your WAV samples here.\r\n' > "$G/samples/put your sounds here.txt"
 printf 'Put .mid files here, then use SELECT > Import MIDI.\r\n' > "$G/midi/put midi files here.txt"
 sed 's/$/\r/' "docs/HOW TO INSTALL.txt" > "$D/HOW TO INSTALL.txt"

@@ -46,7 +46,7 @@ static int s_nopen;
 static int is_wav(const char *n)
 {
     const char *d = strrchr(n, '.');
-    return d && !strcasecmp(d, ".wav");
+    return d && (!strcasecmp(d, ".wav") || !strcasecmp(d, ".ogg"));
 }
 
 static int dir_open(const char *path)
@@ -387,6 +387,7 @@ void br_draw(App *a, Surf *s)
     y += 17;
     const char *ts = "";
     if (n && (n->kind == N_DIR || (n->kind == N_ROOT && n->root == R_DRUMS))) ts = "\x10 load folder as a kit";
+    else if (n && n->kind == N_WAV) ts = "\x10 drop it in the playlist";
 
     ui_text_box(s, F_SMALL, PV_X + 6, y, PV_W - 12, 16, ts, C_TEXT, AL_L);
     y += 17;
@@ -460,7 +461,7 @@ static void load(App *a, Node *n, int addNew)
         ch = act_add_channel(a, CH_DRAW, 0);
         if (ch >= 0 && !a->tr.playing) audio_trigger(ch, 0);
         break;
-    case N_SONG: act_open(a, n->path); return;
+    case N_SONG: song_guard(a, P_OPENFILE, n->path); return;
     default: return;
     }
     if (ch < 0) return;
@@ -515,6 +516,11 @@ void br_input(App *a, In *in)
         } else load(a, n, target(a) < 0);
     }
     if (in->down & BT_TRI) {
+        if (n->kind == N_WAV) {
+            audio_preview_stop();
+            act_audio_clip(a, n->path);
+            return;
+        }
         if (n->kind == N_DIR) act_load_kit(a, n->path);
         else if (n->kind == N_ROOT && n->root == R_DRUMS)
             for (int k = 0; k < KIT_COUNT; k++) {

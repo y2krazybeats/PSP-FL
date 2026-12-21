@@ -593,6 +593,24 @@ int audio_slicer_make(int ch, int mode)
     return n;
 }
 
+int audio_reverse(int ch)
+{
+    Slot *s = &s_slot[ch];
+    if (!s->owned || !s->data || s->frames < 2) return 0;
+    app_lock();
+    for (uint32_t i = 0, j = s->frames - 1; i < j; i++, j--) {
+        int16_t t = s->data[i];
+        s->data[i] = s->data[j];
+        s->data[j] = t;
+    }
+    s_proj->ch[ch].flags ^= CH_FLAG_REV;
+    app_unlock();
+    make_wave(s);
+    attach(ch);
+    if (s_proj->ch[ch].type == CH_SLICER) audio_slicer_refresh(ch);
+    return 1;
+}
+
 void audio_slicer_off(int ch)
 {
     Channel *c = &s_proj->ch[ch];
@@ -1011,6 +1029,12 @@ int audio_load_wav(int ch, const char *path, char *err, int errLen)
     s->owned = 1;
     snprintf(s->label, sizeof(s->label), "%.39s", base_name(path));
     s_used += w.bytes;
+    if (s_proj->ch[ch].flags & CH_FLAG_REV)
+        for (uint32_t i = 0, j = s->frames ? s->frames - 1 : 0; i < j; i++, j--) {
+            int16_t t = s->data[i];
+            s->data[i] = s->data[j];
+            s->data[j] = t;
+        }
     make_wave(s);
     attach(ch);
     if (s_proj->ch[ch].type == CH_SLICER) audio_slicer_refresh(ch);

@@ -238,6 +238,10 @@ tap select
 tap down
 tap x
 wait 3
+shot 35_unsaved
+tap right
+tap x
+wait 3
 shot 35_open
 tap x
 wait 10
@@ -281,6 +285,7 @@ shot 40_exported
 # Gross Beat
 tap select
 wait 2
+tap down
 tap down
 tap down
 tap down

@@ -11,7 +11,7 @@
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 enum { M_NEW, M_OPEN, M_SAVE, M_SAVEAS, M_SEP1, M_EXPSONG, M_EXPPAT, M_MIDI, M_USB, M_SEP2, M_BPM, M_SWING, M_METRO, M_GB, M_SEP3, M_SETTINGS, M_THEME, M_HELP, M_QUIT, M_N };
-static const char *k_menu[M_N] = { "New song", "Open song...", "Save", "Save as...", "", "Export song as WAV", "Export pattern as WAV",
+static const char *k_menu[M_N] = { "New song...", "Open song...", "Save", "Save as...", "", "Export song as WAV", "Export pattern as WAV",
     "Import MIDI...", "USB: add sounds...", "", "Tempo", "Swing", "Metronome", "Gross Beat...", "", "Settings...", "Theme...", "How to use PSP-FL", "Quit" };
 #define MN_X 2
 #define MN_Y (TB_H - 1)
@@ -73,10 +73,10 @@ void menu_input(App *a, In *in)
             a->overlay = OV_NONE;
         }
         break;
-    case M_SAVEAS: kb_open(a, KB_PROJECT, a->proj.name); a->projFile[0] = 0; break;
-    case M_OPEN: a->overlay = OV_FILES; a->fileMode = 0; a->ovSel = 0; a->ovScroll = 0; a->ovArg = 0; break;
-    case M_MIDI: a->overlay = OV_FILES; a->fileMode = 1; a->ovSel = 0; a->ovScroll = 0; a->ovArg = 0; break;
-    case M_NEW: act_new_project(a); a->overlay = OV_NONE; break;
+    case M_SAVEAS: saveas_open(a); break;
+    case M_OPEN: song_guard(a, P_OPEN, NULL); break;
+    case M_MIDI: song_guard(a, P_MIDI, NULL); break;
+    case M_NEW: song_guard(a, P_NEW, NULL); break;
     case M_EXPSONG: a->overlay = OV_NONE; act_export(a, 1); break;
     case M_EXPPAT: a->overlay = OV_NONE; act_export(a, 0); break;
     case M_METRO: a->proj.metro ^= 1; break;
@@ -110,7 +110,7 @@ void kb_open(App *a, int target, const char *init)
 
 void kb_draw(App *a, Surf *s)
 {
-    static const char *t[] = { "Song name", "Channel name", "Pattern name", "Track name" };
+    static const char *t[] = { "Song name", "Channel name", "Pattern name", "Track name", "Template name", "Song folder name" };
     ui_dialog(s, KB_X, KB_Y, KB_W, KB_H, t[a->kbTarget]);
     int y = KB_Y + TITLE_H + 6;
     gfx_fill(s, KB_X + 8, y, KB_W - 16, 18, C_LCD);
@@ -125,7 +125,7 @@ void kb_draw(App *a, Surf *s)
         }
 }
 
-static int max_len(int t) { return t == KB_PROJECT || t == KB_TRACK ? 15 : DSFL_LONG_NAME - 1; }
+static int max_len(int t) { return t == KB_PROJECT || t == KB_TRACK || t == KB_TEMPLATE || t == KB_COLLECT ? 15 : DSFL_LONG_NAME - 1; }
 
 void kb_input(App *a, In *in)
 {
@@ -146,6 +146,16 @@ void kb_input(App *a, In *in)
     }
     if ((in->rep & BT_SQU) && a->kbLen > 0) a->kbBuf[--a->kbLen] = 0;
     if (in->down & BT_CIR) a->overlay = OV_NONE;
+    if ((in->down & BT_START) && (a->kbTarget == KB_TEMPLATE || a->kbTarget == KB_COLLECT)) {
+        a->overlay = OV_NONE;
+        if (!a->kbLen) {
+            app_status(a, "Type a name first");
+            return;
+        }
+        if (a->kbTarget == KB_TEMPLATE) act_save_template(a, a->kbBuf);
+        else act_collect(a, a->kbBuf);
+        return;
+    }
     if (in->down & BT_START) {
         hist_push(a);
         Project *p = &a->proj;
@@ -167,30 +177,61 @@ void kb_input(App *a, In *in)
 
 #define MAXF 96
 static char s_files[MAXF][48];
-static int s_nf;
+static int s_nf, s_nBuilt;
 #define FD_X 100
 #define FD_Y 32
 #define FD_W 280
 #define FD_H 214
 #define FD_ROWS 12
 
+static int want(int mode, const char *n)
+{
+    const char *dot = strrchr(n, '.');
+    if (n[0] == '.' || !dot) return 0;
+    if (mode == 1) return !strcasecmp(dot, ".mid") || !strcasecmp(dot, ".midi");
+    return !strcasecmp(dot, ".dsfl");
+}
+
+static int file_cmp(const char *x, const char *y)
+{
+    int ux = x[0] == '_', uy = y[0] == '_';
+    if (ux != uy) return ux - uy;
+    return strcasecmp(x, y);
+}
+
 static void scan(App *a)
 {
-    s_nf = 0;
+    s_nf = s_nBuilt = 0;
+    if (a->fileMode == 2) {
+        snprintf(s_files[s_nf++], 48, "Empty song (no beat)");
+        snprintf(s_files[s_nf++], 48, "Starter beat");
+        s_nBuilt = 2;
+    }
     char dir[DSFL_PATH_MAX];
-    storage_path(dir, sizeof(dir), a->fileMode ? "midi" : "projects");
+    storage_path(dir, sizeof(dir), a->fileMode == 1 ? "midi" : a->fileMode == 2 ? "templates" : "projects");
     DIR *d = opendir(dir);
     if (!d) return;
     struct dirent *e;
     while ((e = readdir(d)) && s_nf < MAXF) {
-        const char *n = e->d_name, *dot = strrchr(n, '.');
-        if (n[0] == '.' || !dot) continue;
-        if (a->fileMode ? (strcasecmp(dot, ".mid") && strcasecmp(dot, ".midi")) : strcasecmp(dot, ".dsfl")) continue;
-        snprintf(s_files[s_nf++], sizeof(s_files[0]), "%s", n);
+        const char *n = e->d_name;
+        if (n[0] == '.') continue;
+        if (want(a->fileMode, n)) {
+            snprintf(s_files[s_nf++], sizeof(s_files[0]), "%s", n);
+            continue;
+        }
+        if (a->fileMode != 0 || strchr(n, '.')) continue;
+        char sub[DSFL_PATH_MAX + 64];
+        snprintf(sub, sizeof(sub), "%s/%s", dir, n);
+        DIR *d2 = opendir(sub);
+        if (!d2) continue;
+        struct dirent *e2;
+        while ((e2 = readdir(d2)) && s_nf < MAXF)
+            if (want(0, e2->d_name) && strlen(n) + strlen(e2->d_name) < 46) snprintf(s_files[s_nf++], sizeof(s_files[0]), "%s/%s", n, e2->d_name);
+        closedir(d2);
     }
     closedir(d);
-    for (int i = 1; i < s_nf; i++)
-        for (int j = i; j > 0 && strcasecmp(s_files[j - 1], s_files[j]) > 0; j--) {
+    for (int i = s_nBuilt + 1; i < s_nf; i++)
+        for (int j = i; j > s_nBuilt && file_cmp(s_files[j - 1], s_files[j]) > 0; j--) {
             char t[48];
             memcpy(t, s_files[j], 48), memcpy(s_files[j], s_files[j - 1], 48), memcpy(s_files[j - 1], t, 48);
         }
@@ -202,7 +243,8 @@ void files_draw(App *a, Surf *s)
         scan(a);
         a->ovArg = 1000 + a->fileMode;
     }
-    ui_dialog(s, FD_X, FD_Y, FD_W, FD_H, a->fileMode ? "Import MIDI  (PSPFL/midi)" : "Open song  (PSPFL/projects)");
+    static const char *k_t[3] = { "Open song  (PSPFL/projects)", "Import MIDI  (PSPFL/midi)", "New song - start from" };
+    ui_dialog(s, FD_X, FD_Y, FD_W, FD_H, k_t[a->fileMode]);
     int y0 = FD_Y + TITLE_H + 4;
     if (!s_nf) {
         ui_text_c(s, F_SMALL, FD_X, FD_W, y0 + 60, a->fileMode ? "No .mid files in PSPFL/midi yet" : "No saved songs yet", C_TEXT);
@@ -213,8 +255,14 @@ void files_draw(App *a, Surf *s)
     for (int r = 0; r < FD_ROWS && a->ovScroll + r < s_nf; r++) {
         int i = a->ovScroll + r, y = y0 + r * 15, cur = i == a->ovSel;
         gfx_fill(s, FD_X + 6, y, FD_W - 18, 15, cur ? HEXC(0x55626A) : (r & 1) ? C_WINBG : C_WINBG2);
-        ui_icon(s, FD_X + 10, y + 1, IC_SONG, C_TEXT);
-        ui_text_box(s, F_SMALL, FD_X + 28, y, FD_W - 44, 15, s_files[i], cur ? HEXC(0xFFC27A) : C_TEXT, AL_L);
+        ui_icon(s, FD_X + 10, y + 1, i < s_nBuilt ? IC_STAR : strchr(s_files[i], '/') ? IC_FOLDER : IC_SONG, i < s_nBuilt ? C_ACCENT : C_TEXT);
+        char shown[48];
+        snprintf(shown, sizeof(shown), "%s", s_files[i]);
+        if (a->fileMode == 2 && i >= s_nBuilt) {
+            char *dot = strrchr(shown, '.');
+            if (dot) *dot = 0;
+        }
+        ui_text_box(s, F_SMALL, FD_X + 28, y, FD_W - 44, 15, ui_fit(F_SMALL, shown, FD_W - 44), cur ? HEXC(0xFFC27A) : C_TEXT, AL_L);
     }
     ui_scroll(s, FD_X + FD_W - 10, y0, FD_ROWS * 15, a->ovScroll, FD_ROWS, s_nf);
 }
@@ -225,12 +273,17 @@ void files_input(App *a, In *in)
     if (in->rep & BT_DOWN && s_nf) a->ovSel = (a->ovSel + 1) % s_nf;
     if (in->down & BT_CIR) {
         a->overlay = OV_MENU;
-        a->ovSel = a->fileMode ? M_MIDI : M_OPEN;
+        a->ovSel = a->fileMode == 1 ? M_MIDI : a->fileMode == 2 ? M_NEW : M_OPEN;
         return;
     }
     if ((in->down & BT_CRO) && s_nf) {
         const char *f = s_files[a->ovSel];
         a->overlay = OV_NONE;
+        if (a->fileMode == 2) {
+            if (a->ovSel < s_nBuilt) act_new_from(a, a->ovSel, NULL);
+            else act_new_from(a, 0, f);
+            return;
+        }
         if (!a->fileMode) {
             act_open(a, f);
             return;
@@ -300,6 +353,7 @@ static const HelpPage k_help[] = {
         { { "\x18\x19", "Move through the list" }, { "\x1B  \x1A", "Open / close a folder" },
           { "\x0E", "Load the sound in a new channel" }, { "\x10", "On a folder: load it as a drum kit" },
           { "\x12+\x18\x19", "Jump a page" }, { "", "WAVs play when you stop on them" },
+          { "\x10", "On a WAV: drop it in the playlist as audio" },
           { "", "Swap a channel's sound: Rack, \x10 on it, Sound" }, { "\x1C", "USB: add sounds: copy WAVs from a PC" } } },
     { "Channel rack", "Steps for every channel in the pattern.",
         { { "\x05", "Move" }, { "\x0E  \x0F", "Step on / off,  clear the step" }, { "\x06", "On a step: velocity \x1E, pitch \x1F" },
@@ -316,9 +370,19 @@ static const HelpPage k_help[] = {
         { { "\x18\x19  \x1A\x1B", "Track,  bar" }, { "\x0E  \x0F", "Place the pattern,  delete the clip" },
           { "\x12+\x18\x19", "Pick the pattern (list on the left)" },
           { "\x10", "Pattern menu: new, clone, colour, automation" },
-          { "\x06", "On a clip: longer / shorter \x1F" }, { "\x0E", "On an automation clip: edit its curve" },
+          { "\x06  \x12+\x1A\x1B", "On a clip: longer / shorter" }, { "\x0E", "On an automation clip: edit its curve" },
           { "\x13+\x05", "Move a clip" }, { "\x12+\x0E  \x12+\x0F", "Play from here,  mute the track" },
           { "\x12+\x10", "Gross Beat in this bar (orange line)" } } },
+    { "Select + copy", "Piano roll and playlist, like Ctrl in FL.",
+        { { "\x13+\x06", "Box-select notes or clips (copies them)" }, { "\x12+\x13+\x06", "Box over every key / track" },
+          { "\x12+\x13+\x11", "Select everything" }, { "\x13+\x05", "Move what's selected" },
+          { "\x12+\x11  \x13+\x11", "Duplicate after itself,  paste here" }, { "\x12+\x10", "Roll: legato (stretch to the next note)" },
+          { "\x13+\x10  \x13+\x0E", "Cut here: roll note,  playlist clip" }, { "\x0F  \x0E", "Delete selection,  \x0E on empty: deselect" },
+          { "\x12+\x06", "Zoom in / out" } } },
+    { "Sampler + slicer", "\x10 on a channel, then Slicer or Reverse.",
+        { { "Slicer", "Off, auto (by hits), 4, 8, 16, 32 slices" }, { "", "Slice 1 plays on C4, slice 2 on C#4..." },
+          { "", "Play the slices in the piano roll to flip it" }, { "Reverse", "Plays the WAV backwards" },
+          { "\x10", "Browser, on a WAV: drop it in the playlist" }, { "", "WAV, OGG and FL Studio's own WAVs load" } } },
     { "Mixer", "Levels, pan and effects for every insert.",
         { { "\x1A\x1B", "Pick an insert" }, { "\x18\x19", "Fader, pan, then the effects" }, { "\x06", "Turn it (see Knobs)" },
           { "\x0E  \x0F", "Solo,  mute" }, { "", "Inserts: EQ, delay + reverb sends, duck" },
@@ -336,8 +400,8 @@ static const HelpPage k_help[] = {
         { { "\x1C", "Save, Save as, Open, New, export WAV" }, { "\x1C", "USB: add sounds from a PC (no quitting)" },
           { "\x1C", "Settings: buffer, CPU, knobs, stick" }, { "\x1C", "Theme: Classic, Dark, Candy, Game Boy, yours" },
           { "", "Hold L + R at start: default settings" },
-          { "", "Songs: PSP/GAME/PSPFL/projects" }, { "", "Exports: PSP/GAME/PSPFL/exports" },
-          { "", "Battery 5%: a _backup copy is saved in projects" },
+          { "\x1C", "Save as: new name, template, or a folder" }, { "", "Exports: PSP/GAME/PSPFL/exports" },
+          { "", "Lost work? Open _autosave or _lastsong" },
           { "", "Crash? Send PSP/GAME/PSPFL/boot_log.txt" } } },
 };
 #define NHELP (int)(sizeof(k_help) / sizeof(k_help[0]))

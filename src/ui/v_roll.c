@@ -43,10 +43,117 @@ static int pat_ticks(App *a)
     int n = a->proj.pat[a->proj.curPat].lenSteps;
     return (n < 1 ? 16 : n) * DSFL_TICKS_PER_STEP;
 }
+#define N_ZOOMS 4
+static const int k_zoomSteps[N_ZOOMS] = { 8, 16, 32, 64 };
 static int vis_ticks(App *a)
 {
-    int t = pat_ticks(a);
-    return t > 32 * DSFL_TICKS_PER_STEP ? 32 * DSFL_TICKS_PER_STEP : t;
+    int t = pat_ticks(a), z = k_zoomSteps[a->prZoom >= 0 && a->prZoom < N_ZOOMS ? a->prZoom : 2] * DSFL_TICKS_PER_STEP;
+    return t > z ? z : t;
+}
+
+static struct {
+    int on, allKeys, aTick, aKey;
+} s_box;
+
+#define CLIP_MAX 512
+static Note s_clip[CLIP_MAX];
+static int s_clipN, s_clipSpan;
+static uint8_t s_brushFlags;
+static int s_holdT, s_holdNote;
+
+static int is_mine(App *a, const Note *n) { return n->pat == a->proj.curPat && n->ch == a->sel; }
+
+int roll_sel_count(App *a)
+{
+    int k = 0;
+    for (int i = 0; i < a->proj.noteCount; i++)
+        if (is_mine(a, &a->proj.notes[i]) && (a->proj.notes[i].flags & NOTE_SEL)) k++;
+    return k;
+}
+
+void roll_sel_clear(App *a)
+{
+    for (int i = 0; i < a->proj.noteCount; i++) a->proj.notes[i].flags &= (uint8_t)~NOTE_SEL;
+}
+
+static void box_range(App *a, int *t0, int *t1, int *k0, int *k1)
+{
+    int snap = a->prSnap > 1 ? a->prSnap : DSFL_TICKS_PER_STEP;
+    *t0 = s_box.aTick < a->prTick ? s_box.aTick : a->prTick;
+    *t1 = (s_box.aTick > a->prTick ? s_box.aTick : a->prTick) + snap;
+    *k0 = s_box.allKeys ? 0 : s_box.aKey < a->prKey ? s_box.aKey : a->prKey;
+    *k1 = s_box.allKeys ? 127 : s_box.aKey > a->prKey ? s_box.aKey : a->prKey;
+}
+
+static void box_apply(App *a)
+{
+    int t0, t1, k0, k1;
+    box_range(a, &t0, &t1, &k0, &k1);
+    for (int i = 0; i < a->proj.noteCount; i++) {
+        Note *n = &a->proj.notes[i];
+        if (!is_mine(a, n)) continue;
+        int in = n->key >= k0 && n->key <= k1 && n->start < t1 && n->start + n->len > t0;
+        n->flags = (uint8_t)(in ? n->flags | NOTE_SEL : n->flags & ~NOTE_SEL);
+    }
+}
+
+static int sel_or_under(App *a, int under, int i)
+{
+    const Note *n = &a->proj.notes[i];
+    if (!is_mine(a, n)) return 0;
+    return roll_sel_count(a) ? (n->flags & NOTE_SEL) != 0 : i == under;
+}
+
+static void copy_sel(App *a, int under)
+{
+    int lo = 1 << 30, hi = 0;
+    s_clipN = 0;
+    for (int i = 0; i < a->proj.noteCount && s_clipN < CLIP_MAX; i++)
+        if (sel_or_under(a, under, i)) {
+            Note n = a->proj.notes[i];
+            n.flags &= (uint8_t)~NOTE_SEL;
+            s_clip[s_clipN++] = n;
+            if (n.start < lo) lo = n.start;
+            if (n.start + n.len > hi) hi = n.start + n.len;
+        }
+    for (int i = 0; i < s_clipN; i++) s_clip[i].start = (uint16_t)(s_clip[i].start - lo);
+    s_clipSpan = s_clipN ? hi - lo : 0;
+}
+
+static int grow_pattern(App *a, int endTick)
+{
+    Pattern *pt = &a->proj.pat[a->proj.curPat];
+    int need = (endTick + DSFL_TICKS_PER_STEP - 1) / DSFL_TICKS_PER_STEP;
+    if (need > DSFL_MAX_STEPS) need = DSFL_MAX_STEPS;
+    need = (need + 15) / 16 * 16;
+    if (need > DSFL_MAX_STEPS) need = DSFL_MAX_STEPS;
+    if (need > pt->lenSteps) {
+        pt->lenSteps = (uint8_t)need;
+        return 1;
+    }
+    return 0;
+}
+
+static int paste_at(App *a, const Note *src, int n, int at, int ch)
+{
+    Project *p = &a->proj;
+    int added = 0, maxT = DSFL_MAX_STEPS * DSFL_TICKS_PER_STEP;
+    roll_sel_clear(a);
+    for (int i = 0; i < n; i++) {
+        Note k = src[i];
+        int st = at + k.start;
+        if (st >= maxT) continue;
+        if (st + k.len > maxT) k.len = (uint16_t)(maxT - st);
+        k.start = (uint16_t)st;
+        k.pat = p->curPat;
+        k.ch = (uint8_t)ch;
+        k.flags = (uint8_t)((k.flags & ~NOTE_SEL) | NOTE_SEL);
+        if (engine_note_at(p, p->curPat, ch, st, k.key) >= 0 && p->notes[engine_note_at(p, p->curPat, ch, st, k.key)].start == st) continue;
+        if (engine_note_add(p, &k) < 0) break;
+        grow_pattern(a, st + k.len);
+        added++;
+    }
+    return added;
 }
 static int tx(App *a, int tick) { return PR_GX + (tick - a->prScroll) * PR_GW / vis_ticks(a); }
 static int ky(App *a, int key) { return PR_GY + (a->prLowKey + PR_ROWS - 1 - key) * PR_KH; }
@@ -116,7 +223,9 @@ void roll_draw(App *a, Surf *s)
     for (int i = 0; i < N_SNAPS; i++)
         if (k_snaps[i] == a->prSnap) si = i;
     snprintf(t, sizeof(t), "Piano roll - %s", c->name);
-    snprintf(right, sizeof(right), "%s   snap %s   stamp %s", p->pat[p->curPat].name, k_snapName[si],
+    int nsel = roll_sel_count(a);
+    if (nsel) snprintf(right, sizeof(right), "%s   snap %s   %d selected", p->pat[p->curPat].name, k_snapName[si], nsel);
+    else snprintf(right, sizeof(right), "%s   snap %s   stamp %s", p->pat[p->curPat].name, k_snapName[si],
         chord_name(a->chord >= 0 && a->chord < chord_count() ? a->chord : 0));
     ui_window(s, WIN_X, WIN_Y, WIN_W, WIN_H, t, right);
     int vt = vis_ticks(a), pt = pat_ticks(a);
@@ -182,7 +291,9 @@ void roll_draw(App *a, Surf *s)
         int x0 = tx(a, n->start), x1 = tx(a, n->start + n->len);
         if (x0 < PR_GX) x0 = PR_GX;
         if (x1 > PR_GX + PR_GW) x1 = PR_GX + PR_GW;
-        Col fc = i == under ? HEXC(0xF2827A) : HEXC(0x93D66B), dk = i == under ? HEXC(0x8E3C36) : HEXC(0x4B7A33);
+        int sl = (n->flags & NOTE_SEL) != 0;
+        Col fc = i == under ? HEXC(0xF2827A) : sl ? HEXC(0xF7B55E) : HEXC(0x93D66B);
+        Col dk = i == under ? HEXC(0x8E3C36) : sl ? HEXC(0x8A5A1E) : HEXC(0x4B7A33);
         int vh = (VEL_H - 8) * n->vel / 127;
         gfx_vline(s, x0 + 1, VEL_Y + VEL_H - 1 - vh, vh, fc);
         gfx_disc(s, x0 + 1, VEL_Y + VEL_H - 1 - vh, 2, fc);
@@ -191,6 +302,19 @@ void roll_draw(App *a, Surf *s)
         gfx_round(s, x0, y, x1 - x0, PR_KH - 1, dk);
         gfx_grad(s, x0 + 1, y + 1, x1 - x0 - 2, PR_KH - 3, gfx_mix(fc, HEXC(0xFFFFFF), 3), fc);
         if (n->flags & NOTE_SLIDE) gfx_tri(s, x1 - 6, y + 1, 4, PR_KH - 3, 0, HEXC(0x1E2427));
+    }
+    if (s_box.on) {
+        int t0, t1, k0, k1;
+        box_range(a, &t0, &t1, &k0, &k1);
+        if (t0 < a->prScroll) t0 = a->prScroll;
+        if (t1 > a->prScroll + vt) t1 = a->prScroll + vt;
+        int top = k1 >= a->prLowKey + PR_ROWS ? PR_GY : ky(a, k1), bot = k0 < a->prLowKey ? PR_GY + PR_ROWS * PR_KH : ky(a, k0) + PR_KH;
+        if (t1 > t0 && bot > top) {
+            int x0 = tx(a, t0), x1 = tx(a, t1);
+            gfx_blend(s, x0, top, x1 - x0, bot - top, C_ACCENT, 3);
+            gfx_rect(s, x0, top, x1 - x0, bot - top, C_ACCENT);
+            gfx_blend(s, x0, PR_RY, x1 - x0, 10, C_ACCENT, 8);
+        }
     }
     int cx = tx(a, a->prTick), cw = tx(a, a->prTick + a->prSnap) - cx;
     if (a->prKey >= a->prLowKey && a->prKey < a->prLowKey + PR_ROWS) ui_focus(s, cx - 1, ky(a, a->prKey) - 1, (cw < 3 ? 3 : cw) + 2, PR_KH + 1);
@@ -230,6 +354,7 @@ static void place(App *a)
         nt.len = (uint16_t)(a->prTick + a->prLen > pt ? pt - a->prTick : a->prLen);
         nt.key = (uint8_t)key;
         nt.vel = (uint8_t)a->prVel;
+        nt.flags = (uint8_t)(i == 0 ? s_brushFlags & NOTE_SLIDE : 0);
         nt.ch = (uint8_t)a->sel;
         nt.pat = p->curPat;
         engine_note_add(p, &nt);
@@ -239,12 +364,173 @@ static void place(App *a)
         for (int i = 0; i < n; i++) audio_trigger(a->sel, a->prKey + iv[i] - DSFL_ROOT_KEY);
 }
 
+static void legato(App *a)
+{
+    Project *p = &a->proj;
+    int any = roll_sel_count(a), pt = pat_ticks(a), done = 0;
+    for (int i = 0; i < p->noteCount; i++) {
+        Note *n = &p->notes[i];
+        if (!is_mine(a, n) || (any && !(n->flags & NOTE_SEL))) continue;
+        int next = -1;
+        for (int j = 0; j < p->noteCount; j++) {
+            const Note *m = &p->notes[j];
+            if (!is_mine(a, m)) continue;
+            if (m->start > n->start && (next < 0 || m->start < next)) next = m->start;
+        }
+        if (next > n->start && next <= pt && next - n->start != n->len) n->len = (uint16_t)(next - n->start), done++;
+    }
+    char b[48];
+    if (done) snprintf(b, sizeof(b), "Legato: %d note%s now end where the next starts", done, done == 1 ? "" : "s");
+    else snprintf(b, sizeof(b), "Nothing to stretch - no later note");
+    app_status(a, b);
+}
+
+static void duplicate(App *a, int under)
+{
+    Project *p = &a->proj;
+    if (!roll_sel_count(a) && under < 0) {
+        for (int i = 0; i < p->noteCount; i++)
+            if (is_mine(a, &p->notes[i])) p->notes[i].flags |= NOTE_SEL;
+    }
+    static Note tmp[CLIP_MAX];
+    int n = 0, lo = 1 << 30, hi = 0;
+    for (int i = 0; i < p->noteCount && n < CLIP_MAX; i++)
+        if (sel_or_under(a, under, i)) {
+            tmp[n++] = p->notes[i];
+            if (p->notes[i].start < lo) lo = p->notes[i].start;
+            if (p->notes[i].start + p->notes[i].len > hi) hi = p->notes[i].start + p->notes[i].len;
+        }
+    if (!n) {
+        app_status(a, "No notes to duplicate");
+        return;
+    }
+    int g = a->prSnap > 1 ? a->prSnap : DSFL_TICKS_PER_STEP;
+    if (n > 1 || hi - lo > DSFL_TICKS_PER_STEP * 4) g = hi - lo > DSFL_TICKS_PER_BAR ? DSFL_TICKS_PER_BAR : DSFL_TICKS_PER_STEP * 4;
+    int span = (hi - lo + g - 1) / g * g;
+    for (int i = 0; i < n; i++) tmp[i].start = (uint16_t)(tmp[i].start - lo);
+    int at = lo + span;
+    if (at >= DSFL_MAX_STEPS * DSFL_TICKS_PER_STEP) {
+        app_status(a, "Pattern is full (64 steps)");
+        return;
+    }
+    int added = paste_at(a, tmp, n, at, a->sel);
+    a->prTick = at;
+    char b[48];
+    snprintf(b, sizeof(b), "Duplicated %d note%s", added, added == 1 ? "" : "s");
+    app_status(a, b);
+}
+
+static void cut_here(App *a)
+{
+    Project *p = &a->proj;
+    int any = roll_sel_count(a), cuts = 0, n0 = p->noteCount;
+    for (int i = 0; i < n0; i++) {
+        Note *n = &p->notes[i];
+        if (!is_mine(a, n)) continue;
+        if (any ? !(n->flags & NOTE_SEL) : n->key != a->prKey) continue;
+        if (a->prTick <= n->start || a->prTick >= n->start + n->len) continue;
+        Note r = *n;
+        r.start = (uint16_t)a->prTick;
+        r.len = (uint16_t)(n->start + n->len - a->prTick);
+        r.flags &= (uint8_t)~NOTE_SLIDE;
+        n->len = (uint16_t)(a->prTick - n->start);
+        if (engine_note_add(p, &r) >= 0) cuts++;
+    }
+    app_status(a, cuts ? "Cut at the cursor" : "Put the cursor inside a note to cut it");
+}
+
+static int move_sel(App *a, int dk, int dt)
+{
+    Project *p = &a->proj;
+    int pt = pat_ticks(a);
+    for (int i = 0; i < p->noteCount; i++) {
+        const Note *n = &p->notes[i];
+        if (!is_mine(a, n) || !(n->flags & NOTE_SEL)) continue;
+        if (n->key + dk < 0 || n->key + dk > 127 || n->start + dt < 0 || n->start + dt + n->len > pt) return 0;
+    }
+    for (int i = 0; i < p->noteCount; i++) {
+        Note *n = &p->notes[i];
+        if (!is_mine(a, n) || !(n->flags & NOTE_SEL)) continue;
+        n->key = (uint8_t)(n->key + dk);
+        n->start = (uint16_t)(n->start + dt);
+    }
+    return 1;
+}
+
 void roll_input(App *a, In *in)
 {
     Project *p = &a->proj;
     int pt = pat_ticks(a), vt = vis_ticks(a);
     int under = note_here(a);
+    int nsel = roll_sel_count(a);
+
+    if (s_box.on && !in->R) {
+        s_box.on = 0;
+        int k = roll_sel_count(a);
+        copy_sel(a, -1);
+        char b[64];
+        if (k) snprintf(b, sizeof(b), "%d selected + copied   (\x13+\x11 paste, \x12+\x11 duplicate)", k);
+        else snprintf(b, sizeof(b), "Nothing in the box");
+        app_status(a, b);
+    }
+    if (in->R && (in->stickX || in->stickY)) {
+        if (!s_box.on) {
+            s_box.on = 1;
+            s_box.aTick = a->prTick;
+            s_box.aKey = a->prKey;
+            roll_sel_clear(a);
+        }
+        s_box.allKeys = in->L;
+        int snap = a->prSnap > 1 ? a->prSnap : DSFL_TICKS_PER_STEP;
+        int t = a->prTick + in->stickX * snap, k = a->prKey - in->stickY;
+        if (t < 0) t = 0;
+        if (t > pt - snap) t = pt - snap;
+        if (k < 0) k = 0;
+        if (k > 127) k = 127;
+        a->prTick = t, a->prKey = k;
+        box_apply(a);
+        goto follow;
+    }
+    if (in->L && in->R && (in->down & BT_SQU)) {
+        for (int i = 0; i < p->noteCount; i++)
+            if (is_mine(a, &p->notes[i])) p->notes[i].flags |= NOTE_SEL;
+        copy_sel(a, -1);
+        char b[48];
+        snprintf(b, sizeof(b), "All %d notes selected + copied", roll_sel_count(a));
+        app_status(a, b);
+        return;
+    }
     if (in->L) {
+        if (in->stickX) {
+            static int acc;
+            acc += in->stickX;
+            if (acc >= 2 || acc <= -2) {
+                int z = a->prZoom + (acc > 0 ? -1 : 1);
+                acc = 0;
+                if (z >= 0 && z < N_ZOOMS) {
+                    a->prZoom = z;
+                    char b[32];
+                    snprintf(b, sizeof(b), "Zoom: %d steps", k_zoomSteps[z] * DSFL_TICKS_PER_STEP < pt ? k_zoomSteps[z] : pt / DSFL_TICKS_PER_STEP);
+                    app_status(a, b);
+                }
+            }
+            vt = vis_ticks(a);
+            a->prScroll = a->prTick - a->prTick % vt;
+        }
+        if (in->down & BT_SQU) {
+            hist_push(a);
+            app_lock();
+            duplicate(a, under);
+            app_unlock();
+            goto follow;
+        }
+        if (in->down & BT_TRI) {
+            hist_push(a);
+            app_lock();
+            legato(a);
+            app_unlock();
+            return;
+        }
         if (in->rep & BT_UP && a->prKey + 12 <= 127) a->prKey += 12, a->prLowKey += 12;
         if (in->rep & BT_DOWN && a->prKey - 12 >= 0) a->prKey -= 12, a->prLowKey -= 12;
         int si = 0;
@@ -268,10 +554,41 @@ void roll_input(App *a, In *in)
         return;
     }
     if (in->R) {
-        if (under >= 0) {
+        if (in->down & BT_SQU) {
+            if (!s_clipN) app_status(a, "Clipboard is empty - select notes with \x13+\x06 first");
+            else {
+                hist_push(a);
+                app_lock();
+                int n = paste_at(a, s_clip, s_clipN, a->prTick, a->sel);
+                app_unlock();
+                char b[64];
+                if (n) snprintf(b, sizeof(b), "Pasted %d note%s", n, n == 1 ? "" : "s");
+                else snprintf(b, sizeof(b), "Those notes are already here - move the cursor first");
+                app_status(a, b);
+            }
+            return;
+        }
+        if (in->down & BT_TRI) {
+            hist_push(a);
+            app_lock();
+            cut_here(a);
+            app_unlock();
+            return;
+        }
+        int dk = (in->rep & BT_UP) ? 1 : (in->rep & BT_DOWN) ? -1 : 0;
+        int dt = (in->rep & BT_RIGHT) ? a->prSnap : (in->rep & BT_LEFT) ? -a->prSnap : 0;
+        if (nsel && (dk || dt)) {
+            if (in->down & (BT_UP | BT_DOWN | BT_LEFT | BT_RIGHT)) hist_push(a);
+            app_lock();
+            int ok = move_sel(a, dk, dt);
+            app_unlock();
+            if (ok) {
+                a->prKey = a->prKey + dk < 0 ? 0 : a->prKey + dk > 127 ? 127 : a->prKey + dk;
+                a->prTick = a->prTick + dt < 0 ? 0 : a->prTick + dt >= pt ? pt - 1 : a->prTick + dt;
+                if (dk && !a->tr.playing) audio_trigger(a->sel, a->prKey - DSFL_ROOT_KEY);
+            }
+        } else if (under >= 0) {
             Note *n = &p->notes[under];
-            int dk = (in->rep & BT_UP) ? 1 : (in->rep & BT_DOWN) ? -1 : 0;
-            int dt = (in->rep & BT_RIGHT) ? a->prSnap : (in->rep & BT_LEFT) ? -a->prSnap : 0;
             if (dk || dt) {
                 if (in->down & (BT_UP | BT_DOWN | BT_LEFT | BT_RIGHT)) hist_push(a);
                 int nk = n->key + dk, ns = n->start + dt;
@@ -290,6 +607,7 @@ void roll_input(App *a, In *in)
             if (in->rep & BT_UP) ch = (ch + p->numChannels - 1) % p->numChannels;
             if (in->rep & BT_DOWN) ch = (ch + 1) % p->numChannels;
             if (ch != a->sel) {
+                roll_sel_clear(a);
                 act_select_channel(a, ch);
                 app_status(a, p->ch[ch].name);
             }
@@ -299,32 +617,73 @@ void roll_input(App *a, In *in)
             p->notes[under].flags ^= NOTE_SLIDE;
             app_status(a, p->notes[under].flags & NOTE_SLIDE ? "Slide on (glides into this note)" : "Slide off");
         }
-    } else {
-        if (in->rep & BT_UP && a->prKey < 127) a->prKey++;
-        if (in->rep & BT_DOWN && a->prKey > 0) a->prKey--;
-        if (in->rep & BT_RIGHT) a->prTick = a->prTick + a->prSnap >= pt ? 0 : a->prTick + a->prSnap;
-        if (in->rep & BT_LEFT) a->prTick = a->prTick - a->prSnap < 0 ? pt - a->prSnap : a->prTick - a->prSnap;
-        if (in->down & BT_CRO) {
-            if (under >= 0) {
-                if (!a->tr.playing) audio_trigger(a->sel, p->notes[under].key - DSFL_ROOT_KEY);
+        goto follow;
+    }
+    if (in->rep & BT_UP && a->prKey < 127) a->prKey++;
+    if (in->rep & BT_DOWN && a->prKey > 0) a->prKey--;
+    if (in->rep & BT_RIGHT) a->prTick = a->prTick + a->prSnap >= pt ? 0 : a->prTick + a->prSnap;
+    if (in->rep & BT_LEFT) a->prTick = a->prTick - a->prSnap < 0 ? pt - a->prSnap : a->prTick - a->prSnap;
+    if (in->down & BT_CRO) {
+        s_holdT = 0;
+        s_holdNote = under;
+        if (under >= 0) {
+            if (!a->tr.playing) audio_trigger(a->sel, p->notes[under].key - DSFL_ROOT_KEY);
+            if (!g_set.noteCopyHold) {
                 a->prLen = p->notes[under].len;
                 a->prVel = p->notes[under].vel;
-            } else place(a);
-        }
-        if (in->down & BT_CIR && under >= 0) {
+                s_brushFlags = p->notes[under].flags & NOTE_SLIDE;
+            }
+        } else if (nsel) {
+            roll_sel_clear(a);
+            app_status(a, "Selection cleared");
+        } else place(a);
+    }
+    if ((in->held & BT_CRO) && g_set.noteCopyHold && s_holdNote >= 0 && s_holdNote == under && ++s_holdT == 20) {
+        a->prLen = p->notes[under].len;
+        a->prVel = p->notes[under].vel;
+        s_brushFlags = p->notes[under].flags & NOTE_SLIDE;
+        char b[64];
+        snprintf(b, sizeof(b), "Note copied (len %d.%d) - \x0E on an empty spot places it", a->prLen / DSFL_TICKS_PER_STEP,
+            (a->prLen % DSFL_TICKS_PER_STEP) * 10 / DSFL_TICKS_PER_STEP);
+        app_status(a, b);
+    }
+    if (in->down & BT_CIR) {
+        if (nsel) {
+            hist_push(a);
+            app_lock();
+            for (int i = p->noteCount - 1; i >= 0; i--)
+                if (is_mine(a, &p->notes[i]) && (p->notes[i].flags & NOTE_SEL)) engine_note_remove(p, i);
+            app_unlock();
+            char b[40];
+            snprintf(b, sizeof(b), "%d note%s deleted", nsel, nsel == 1 ? "" : "s");
+            app_status(a, b);
+        } else if (under >= 0) {
             hist_push(a);
             app_lock();
             engine_note_remove(p, under);
             app_unlock();
         }
-        if (in->down & BT_TRI) {
-            a->overlay = OV_CHORD;
-            if (a->chord < 0 || a->chord >= chord_count()) a->chord = 0;
-        }
+    }
+    if (in->down & BT_TRI) {
+        a->overlay = OV_CHORD;
+        if (a->chord < 0 || a->chord >= chord_count()) a->chord = 0;
     }
     under = note_here(a);
+    nsel = roll_sel_count(a);
     if (in->stickX || in->stickY) {
-        if (under >= 0) {
+        if (nsel) {
+            app_lock();
+            for (int i = 0; i < p->noteCount; i++) {
+                Note *n = &p->notes[i];
+                if (!is_mine(a, n) || !(n->flags & NOTE_SEL)) continue;
+                int l = n->len + in->stickX * 6, v = n->vel - in->stickY * 2;
+                if (l < 6) l = 6;
+                if (n->start + l > pt) l = pt - n->start;
+                n->len = (uint16_t)l;
+                n->vel = (uint8_t)(v < 1 ? 1 : v > 127 ? 127 : v);
+            }
+            app_unlock();
+        } else if (under >= 0) {
             Note *n = &p->notes[under];
             int l = n->len + in->stickX * 6;
             if (l < 6) l = 6;
@@ -344,6 +703,9 @@ void roll_input(App *a, In *in)
             a->prVel = a->prVel < 1 ? 1 : a->prVel > 127 ? 127 : a->prVel;
         }
     }
+follow:
+    pt = pat_ticks(a);
+    vt = vis_ticks(a);
     if (a->prKey < a->prLowKey) a->prLowKey = a->prKey;
     if (a->prKey >= a->prLowKey + PR_ROWS) a->prLowKey = a->prKey - PR_ROWS + 1;
     if (a->prTick < a->prScroll) a->prScroll = a->prTick - a->prTick % vt;

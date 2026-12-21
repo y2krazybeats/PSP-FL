@@ -21,6 +21,7 @@ int audio_setup_channel(int ch, char *err, int errLen);
 int audio_slicer_make(int ch, int mode);
 void audio_slicer_refresh(int ch);
 void audio_slicer_off(int ch);
+int audio_reverse(int ch);
 void audio_channels_shifted(int from);
 void audio_load_kit_and_channels(char *msg, int msgLen);
 
