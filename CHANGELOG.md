@@ -49,6 +49,26 @@ Everything here came from what people asked for after v1.0.
   channels, 24-bit in 32-bit containers, and WAVs whose data comes before the format chunk.
 - MP3 saved as .wav now says so instead of "unsupported".
 
+**Quadrosphere** (new instrument)
+- Four stacked layers, each with its own source (sine, saw, square, pulse, choir, organ, glass,
+  strings, air, bell, tine or one of Syrum's wavetables), octave, semitone, detune, level and decay.
+- Pad, Keys, Bell and Pluck modes, plus Motion, Lofi (wobble, saturation, bit crush), Noise and Bright.
+- 24 presets across pads, keys + bells and lofi. Browser > Quadrosphere, then EDIT in the channel
+  settings. It renders its sound once, so it plays with no extra CPU.
+
+**Serum wavetables**
+- Put wavetable WAVs in `PSPFL/wavetables`. Browser > Wavetables (Serum): ✕ loads into Syrum osc A,
+  △ into osc B. Reads Serum's frame size from the file, picks 8 frames across the table.
+
+**Share to phone**
+- SELECT > Share to phone: connects to Wi-Fi and shows a QR code. Scan it on your phone to get a page
+  with your exports and songs; tap one to download it.
+
+**PS Vita (native, beta)**
+- A Vita build (PSP-FL.vpk) with a sharp 960x544 picture, touch screen (tap, drag, double-tap to
+  delete, drag knobs) and the rear touch pad as L and R.
+- Touch also works in the menu, file lists, keyboard, help, channel settings and Quadrosphere.
+
 **Docs**
 - Nintendo Switch install (PPSSPP on Atmosphere), discovered by [@rximooo](https://www.instagram.com/rximooo/) on Instagram.
 - Vita FTP tip for when USB shows the wrong drive.

@@ -42,6 +42,7 @@ don't get touched.
 | PSP-3000, PSP Go, PSP Street | Should work. Not tested yet. |
 | PSP-1000 | Works, reported by a user. It has half the memory of later models, so very big projects or sample sets may hit the limit sooner. |
 | PS Vita (Adrenaline) | Works on the PS Vita 2000 (Slim), reported by a user. |
+| PS Vita (native .vpk, beta) | Full-screen 960x544, touch screen to tap and drag, rear touch works as L (left half) and R (right half). Not tested on hardware yet. |
 | PPSSPP | Runs, including on Android handhelds (reported by a user on a dual-screen Android handheld). Good for trying it out before you copy it to a PSP. |
 | Nintendo Switch (PPSSPP) | Works on a Switch with Atmosphere, found by [@rximooo](https://www.instagram.com/rximooo/). Steps in [docs/INSTALL.md](docs/INSTALL.md#nintendo-switch-ppsspp). |
 
@@ -73,7 +74,8 @@ SELECT > How to use PSP-FL has a page of buttons for every window.
 | Synth | Two oscillators, a filter and an envelope, with presets for leads, pads, keys, plucks and basses. |
 | Wave Draw | Draw one cycle of a waveform and play it. |
 | General MIDI | All 128 General MIDI sounds (from TimGM6mb). Comes in the zip. |
-| Syrum | A wavetable synth with its own editor and 42 presets. |
+| Syrum | A wavetable synth with its own editor and 42 presets. Load your own Serum wavetables into it. |
+| Quadrosphere | Four stacked layers (waves, wavetables, choir, organ, bell, tine, air) for big pads, keys, bells, plucks and lofi sounds, with motion, lofi, noise and brightness. 24 presets. |
 
 ## The windows
 
@@ -119,6 +121,18 @@ their order yourself:
 01 Kick.wav|Kick|0
 02 808.wav|808|60
 ```
+
+## Share to phone
+
+SELECT > Share to phone connects the PSP to your Wi-Fi and shows a QR code. Scan it with your phone
+(on the same Wi-Fi) and you get a page with your exports and songs: tap one to save it. The PSP uses
+the first Wi-Fi connection saved in its Network Settings (△ tries the next one). Closing the window
+turns Wi-Fi off again.
+
+## Serum wavetables
+
+Put wavetable WAVs (like the ones in Serum's Tables folder) in `PSP/GAME/PSPFL/wavetables`. In the
+Browser, under Wavetables (Serum), ✕ loads one into Syrum's oscillator A and △ into oscillator B.
 
 ## Songs, export and DS-FL
 

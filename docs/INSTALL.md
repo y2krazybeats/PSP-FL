@@ -81,6 +81,22 @@ If USB keeps showing the wrong drive, use FTP instead: start VitaShell's FTP mod
 connect to the address it shows with an FTP app on your computer (Cyberduck, FileZilla or WinSCP)
 and copy the folders over Wi-Fi.
 
+## PS Vita (native app, beta)
+
+The Vita also has its own version of PSP-FL (PSP-FL.vpk), made for the Vita's screen and touch.
+You need a Vita that runs homebrew (HENkaku / Ensō) with VitaShell.
+
+1. Copy `PSP-FL.vpk` to the Vita (USB or FTP in VitaShell), for example to `ux0:data/`.
+2. In VitaShell, open the .vpk and choose Install.
+3. Start PSP-FL from the home screen. The first start copies the sounds to `ux0:data/PSPFL`, which
+   takes a minute.
+
+Your songs, samples, kits and exports live in `ux0:data/PSPFL` (same folders as on the PSP).
+
+Touch: tap the window buttons, steps, notes and clips; drag notes and clips to move them; double-tap a
+note or clip to delete it; drag a knob up or down. The rear touch pad works as L (left half) and R
+(right half), so you can hold it while you use the stick or buttons.
+
 ## Nintendo Switch (PPSSPP)
 
 Found and tested by [@rximooo](https://www.instagram.com/rximooo/). You need a Switch running

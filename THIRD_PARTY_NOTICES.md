@@ -10,6 +10,7 @@ ships with, the following third-party pieces. Their full license texts are in `l
 | [PSPSDK](https://github.com/pspdev/pspsdk) | PSP system libraries (graphics, audio, controls, power, USB) and the kubridge import stubs | BSD-3-Clause | `licenses/PSPSDK-BSD.txt` |
 | [newlib](https://github.com/pspdev/newlib) (pspdev port) | C library | newlib licenses (BSD and other permissive licenses) | `licenses/newlib.txt` |
 | [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett | decodes Ogg Vorbis (OGG files and FL Studio's Vorbis-in-WAV samples), `src/core/stb_vorbis.h` | Public domain (or MIT, your choice) | in the file |
+| [QR Code generator](https://github.com/nayuki/QR-Code-generator) by Project Nayuki | the QR code on the Share to phone screen, `src/core/qrcodegen.c` | MIT | in the file |
 | [Inter](https://github.com/rsms/inter) | the UI font, rasterised into `src/core/font_data.h`, and the splash and icon lettering | SIL Open Font License 1.1 | `licenses/Inter-OFL-1.1.txt` |
 
 ## Shipped as data (release download only)

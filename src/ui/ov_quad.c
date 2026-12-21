@@ -95,7 +95,7 @@ static int build(App *a, Cell *c)
     static const struct {
         int id;
         const char *l;
-    } b[3] = { { Q_PREV, "< PRESET" }, { Q_NEXT, "PRESET >" }, { Q_PLAY, "PLAY C4" } };
+    } b[3] = { { Q_PREV, "PREV PRESET" }, { Q_NEXT, "NEXT PRESET" }, { Q_PLAY, "PLAY C4" } };
     int bw = (QXW - 2 * 8) / 3, by = QW_Y + QW_H - 24;
     for (int i = 0; i < 3; i++) {
         memset(&c[n], 0, sizeof(Cell));

@@ -11,6 +11,7 @@
 | PSP Street (E1000) | Should work | Same memory as the 3000. Not tested yet. |
 | PS Vita 2000 (Slim) | Works | Runs through Adrenaline (PSP mode on a modded Vita), reported working great by a user. |
 | PS Vita 1000 (OLED) / PS TV | Should work | Same Adrenaline setup as the 2000. Not tested yet. |
+| PS Vita, native app (PSP-FL.vpk) | Beta | Its own Vita build: sharp 960x544 picture, touch screen, rear touch as L / R, Wi-Fi share. Not tested on hardware yet; USB mode isn't there (use VitaShell). |
 
 "Not tested yet" means nobody has run it on that model yet. If you have one, please try it and open
 an issue with how it went, even if it works.
