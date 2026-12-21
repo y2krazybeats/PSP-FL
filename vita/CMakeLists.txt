@@ -21,12 +21,7 @@ target_link_libraries(pspfl
 
 vita_create_self(eboot.bin pspfl UNSAFE)
 
-file(GLOB_RECURSE DATA RELATIVE ${ROOT}/data ${ROOT}/data/PSPFL/*)
-set(DATA_ARGS "")
-foreach(f ${DATA})
-  list(APPEND DATA_ARGS FILE ${ROOT}/data/${f} ${f})
-endforeach()
-
+# The sounds (data/PSPFL) are added to the VPK afterwards with zip: vita_create_vpk does not quote paths with spaces.
 vita_create_vpk(PSP-FL.vpk ${VITA_TITLEID} eboot.bin
   VERSION ${VITA_VERSION}
   NAME ${VITA_APP_NAME}
@@ -34,5 +29,4 @@ vita_create_vpk(PSP-FL.vpk ${VITA_TITLEID} eboot.bin
   FILE ${CMAKE_SOURCE_DIR}/sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png
   FILE ${CMAKE_SOURCE_DIR}/sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png
   FILE ${CMAKE_SOURCE_DIR}/sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml
-  ${DATA_ARGS}
 )

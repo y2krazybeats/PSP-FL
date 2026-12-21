@@ -28,9 +28,10 @@ jobs:
     container: vitasdk/vitasdk:latest
     steps:
       - uses: actions/checkout@v4
-      - run: (apk add --no-cache cmake make || (apt-get update && apt-get install -y cmake make)) || true
+      - run: (apk add --no-cache cmake make zip || (apt-get update && apt-get install -y cmake make zip)) || true
       - run: cmake -S vita -B build-vita
-      - run: cmake --build build-vita -j4 -- VERBOSE=1 2>&1 | tail -c 20000
+      - run: cmake --build build-vita -j4
+      - run: cd data && zip -qr ../build-vita/PSP-FL.vpk PSPFL
       - uses: actions/upload-artifact@v4
         with:
           name: PSP-FL-Vita
