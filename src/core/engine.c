@@ -2,7 +2,7 @@
 #include <string.h>
 #include <stdio.h>
 
-#if defined(__arm__) && !defined(DSFL_SIM)
+#if defined(__arm__) && defined(ARM9) && !defined(DSFL_SIM)
 #if __has_include(<nds/ndstypes.h>)
 #include <nds/ndstypes.h>
 #endif
