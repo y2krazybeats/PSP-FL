@@ -9,7 +9,7 @@ include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 set(VITA_APP_NAME "PSP-FL")
 set(VITA_TITLEID "PSFL00001")
 set(VITA_VERSION "01.10")
-set(ROOT ${CMAKE_SOURCE_DIR}/..)
+get_filename_component(ROOT "${CMAKE_SOURCE_DIR}/.." ABSOLUTE)
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O2 -std=gnu11 -Wall -Wno-format-truncation")
 file(GLOB SRC ${ROOT}/src/core/*.c ${ROOT}/src/syrum/*.c ${ROOT}/src/ui/*.c)
