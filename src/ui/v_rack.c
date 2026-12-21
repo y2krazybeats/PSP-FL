@@ -32,6 +32,7 @@ static Col type_col(int t)
     case CH_DRAW: return HEXC(0x8562A8);
     case CH_SYRUM: return HEXC(0x3A8890);
     case CH_SLICER: return HEXC(0x9A7759);
+    case CH_QUAD: return HEXC(0x9A5C86);
     default: return C_NAME;
     }
 }

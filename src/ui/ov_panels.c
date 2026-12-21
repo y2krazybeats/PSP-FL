@@ -10,13 +10,13 @@
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-enum { M_NEW, M_OPEN, M_SAVE, M_SAVEAS, M_SEP1, M_EXPSONG, M_EXPPAT, M_MIDI, M_USB, M_SEP2, M_BPM, M_SWING, M_METRO, M_GB, M_SEP3, M_SETTINGS, M_THEME, M_HELP, M_QUIT, M_N };
+enum { M_NEW, M_OPEN, M_SAVE, M_SAVEAS, M_SEP1, M_EXPSONG, M_EXPPAT, M_MIDI, M_USB, M_SHARE, M_SEP2, M_BPM, M_SWING, M_METRO, M_GB, M_SEP3, M_SETTINGS, M_THEME, M_HELP, M_QUIT, M_N };
 static const char *k_menu[M_N] = { "New song...", "Open song...", "Save", "Save as...", "", "Export song as WAV", "Export pattern as WAV",
-    "Import MIDI...", "USB: add sounds...", "", "Tempo", "Swing", "Metronome", "Gross Beat...", "", "Settings...", "Theme...", "How to use PSP-FL", "Quit" };
+    "Import MIDI...", "USB: add sounds...", "Share to phone...", "", "Tempo", "Swing", "Metronome", "Gross Beat...", "", "Settings...", "Theme...", "How to use PSP-FL", "Quit" };
 #define MN_X 2
 #define MN_Y (TB_H - 1)
 #define MN_W 190
-#define MN_RH 13
+#define MN_RH 12
 #define MN_SEP 6
 
 static int item_y(int i)
@@ -45,8 +45,8 @@ void menu_draw(App *a, Surf *s)
         if (cur) gfx_fill(s, MN_X + 2, y, MN_W - 4, MN_RH, HEXC(0x55626A));
         ui_text_box(s, F_SMALL, MN_X + 10, y, 112, MN_RH, k_menu[i], cur ? HEXC(0xFFC27A) : C_TEXT, AL_L);
         char v[24] = "";
-        if (i == M_BPM) snprintf(v, sizeof(v), "\x1A %d \x1B", a->proj.bpm);
-        if (i == M_SWING) snprintf(v, sizeof(v), "\x1A %d%% \x1B", a->proj.swing);
+        if (i == M_BPM) snprintf(v, sizeof(v), cur ? "< %d >" : "%d", a->proj.bpm);
+        if (i == M_SWING) snprintf(v, sizeof(v), cur ? "< %d%% >" : "%d%%", a->proj.swing);
         if (i == M_METRO) snprintf(v, sizeof(v), "%s", a->proj.metro ? "on" : "off");
         if (i == M_GB) snprintf(v, sizeof(v), "%s", a->proj.gb.on ? "on" : gb_lane_active(&a->proj.gb) ? "some bars" : "off");
         if (i == M_SAVE && a->dirty) snprintf(v, sizeof(v), "unsaved");
@@ -84,6 +84,7 @@ void menu_input(App *a, In *in)
     case M_SETTINGS: settings_open(a); break;
     case M_THEME: theme_open(a); break;
     case M_USB: usb_open(a); break;
+    case M_SHARE: share_open(a); break;
     case M_HELP: a->overlay = OV_HELP; a->ovSel = 0; break;
     case M_QUIT:
         if (a->dirty) act_save(a, 0);

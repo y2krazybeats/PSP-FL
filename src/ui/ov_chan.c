@@ -4,6 +4,7 @@
 #include "app.h"
 #include "audio_ds.h"
 #include "syrum_host.h"
+#include "quad.h"
 #include "../syrum/synth.h"
 
 #define CW_X 44
@@ -35,6 +36,7 @@ static const char *type_name(const Channel *c)
     case CH_SLICER: return "Slicer";
     case CH_DRAW: return "Wave Draw";
     case CH_SYRUM: return "Syrum";
+    case CH_QUAD: return "Quadrosphere";
     default: return "Sampler";
     }
 }
@@ -67,6 +69,7 @@ static int build(App *a, Cell *c)
     c[0].kind = CK_WIDE, c[0].id = K_SOUND, c[0].label = type_name(ch);
     c[0].x = CX0, c[0].y = CY + 6, c[0].w = 252, c[0].h = 16;
     const char *lab = ch->type == CH_SYRUM ? (const char *)a->proj.syrum : audio_label(a->sel);
+    if (ch->type == CH_QUAD) lab = quad_preset_name(quad_params(ch)[QG_PRESET]);
     if (ch->type == CH_ROMPLER && strchr(ch->samplePath, '/')) lab = strrchr(ch->samplePath, '/') + 1;
     if (lab[0] >= '0' && lab[0] <= '9' && lab[1] >= '0' && lab[1] <= '9' && lab[2] >= '0' && lab[2] <= '9' && lab[3] == ' ') lab += 4;
     if (!strncmp(lab, "samples/", 8)) lab += 8;
@@ -90,7 +93,7 @@ static int build(App *a, Cell *c)
     if (ch->drive) snprintf(c[n - 1].val, 28, "%d%%", ch->drive * 100 / 127);
     else snprintf(c[n - 1].val, 28, "off");
     row(r1, 5, CY + 72);
-    int env = ch->type == CH_SYNTH || ch->type == CH_ROMPLER || ch->type == CH_DRAW;
+    int env = ch->type == CH_SYNTH || ch->type == CH_ROMPLER || ch->type == CH_DRAW || ch->type == CH_QUAD;
     int arp = ch->type != CH_SAMPLER && ch->type != CH_SLICER;
     int smp = !arp;
     s_cwh = 222;
@@ -140,9 +143,9 @@ static int build(App *a, Cell *c)
     } btn[] = { { B_MUTE, "MUTE" }, { B_SOLO, "SOLO" }, { B_NAME, "RENAME" }, { B_COLOR, "COLOR" }, { B_CLONE, "CLONE" },
         { B_CLEAR, "CLEAR" }, { B_DEL, "DELETE" } };
     int nb = 7, gap = 6, bx = CX0, bw = (CXW - 6 * gap) / 7, by = CW_Y + CW_H - 24;
-    if (ch->type == CH_SYRUM) {
+    if (ch->type == CH_SYRUM || ch->type == CH_QUAD) {
         memset(&c[n], 0, sizeof(Cell));
-        c[n].kind = CK_BTN, c[n].id = B_SYRUM, c[n].label = "SYRUM";
+        c[n].kind = CK_BTN, c[n].id = B_SYRUM, c[n].label = ch->type == CH_QUAD ? "EDIT" : "SYRUM";
         c[n].x = (int16_t)bx, c[n].y = (int16_t)by, c[n].w = 46, c[n].h = 16;
         n++;
         bx += 51;
@@ -173,7 +176,7 @@ static void display(App *a, Surf *s, int x, int y, int w, int h)
                 HEXC(0x4FD6E0));
         return;
     }
-    if (ch->type == CH_SYNTH || ch->type == CH_ROMPLER || ch->type == CH_DRAW) {
+    if (ch->type == CH_SYNTH || ch->type == CH_ROMPLER || ch->type == CH_DRAW || ch->type == CH_QUAD) {
         int at = ch->prm[SP_ATK], de = ch->prm[SP_DEC], su = ch->prm[SP_SUS], re = ch->prm[SP_REL];
         int tot = at + de + re + 64;
         int x1 = x + 4 + (w - 8) * at / tot, x2 = x1 + (w - 8) * de / tot, x3 = x2 + (w - 8) * 64 / tot, x4 = x3 + (w - 8) * re / tot;
@@ -295,6 +298,10 @@ void chan_input(App *a, In *in)
         } else app_status(a, "Reverse works on WAVs you loaded");
         break;
     case B_SYRUM:
+        if (ch->type == CH_QUAD) {
+            quad_open(a);
+            break;
+        }
         a->overlay = OV_SYRUM;
         a->syPage = a->sySel = 0;
         break;

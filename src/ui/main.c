@@ -208,6 +208,16 @@ static void draw_hints(App *a, Surf *s)
         ui_hints(s, cf, 3);
         return;
     }
+    if (a->overlay == OV_SHARE) {
+        static const char *const sh[] = { "\x10""other network", "\x0E""retry", "\x0F""close + Wi-Fi off" };
+        ui_hints(s, sh, 3);
+        return;
+    }
+    if (a->overlay == OV_QUAD) {
+        const char *const qd[] = { "\x05""move", KNOB_HINT, "\x10""layer", "\x0E""hear C4", "\x0F""back" };
+        ui_hints(s, qd, 5);
+        return;
+    }
     if (a->overlay == OV_SAVEAS) {
         static const char *const sa[] = { "\x1E""pick", "\x0E""ok", "\x0F""back" };
         ui_hints(s, sa, 3);
@@ -305,6 +315,8 @@ static void draw_all(App *a)
     case OV_AUTO: auto_draw(a, s); break;
     case OV_CONFIRM: confirm_draw(a, s); break;
     case OV_SAVEAS: saveas_draw(a, s); break;
+    case OV_QUAD: quad_draw(a, s); break;
+    case OV_SHARE: share_draw(a, s); break;
     default: break;
     }
     draw_toolbar(a, s);
@@ -434,6 +446,8 @@ static void handle(App *a, In *in)
     case OV_AUTO: auto_input(a, in); return;
     case OV_CONFIRM: confirm_input(a, in); return;
     case OV_SAVEAS: saveas_input(a, in); return;
+    case OV_QUAD: quad_input(a, in); return;
+    case OV_SHARE: share_input(a, in); return;
     default: break;
     }
     if (in->lTap || in->rTap) {
@@ -550,6 +564,7 @@ int main(int argc, char **argv)
         plat_check_unlocked();
         battery_poll(a);
         autosave_tick(a);
+        if (a->overlay == OV_SHARE) share_tick(a);
         if (a->statusT > 0) a->statusT--;
         uint32_t t1 = plat_us();
         if (frame_wanted(a, &in)) {

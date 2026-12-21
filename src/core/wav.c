@@ -529,3 +529,28 @@ WavResult wav_load(const char *path, uint32_t maxBytes, WavSample *out)
     out->rate = wi.rate / wi.decim;
     return WAV_OK;
 }
+
+uint32_t wav_cycle_len(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    uint8_t b[12];
+    uint32_t out = 0;
+    if (fread(b, 1, 12, f) == 12 && !memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WAVE", 4)) {
+        for (int guard = 0; guard < 64; guard++) {
+            if (fread(b, 1, 8, f) != 8) break;
+            uint32_t n = rd32(b + 4);
+            if (!memcmp(b, "clm ", 4)) {
+                char t[40];
+                size_t k = fread(t, 1, n < sizeof(t) - 1 ? n : sizeof(t) - 1, f);
+                t[k] = 0;
+                if (k > 3 && t[0] == '<' && t[1] == '!' && t[2] == '>') out = (uint32_t)atoi(t + 3);
+                break;
+            }
+            if (!memcmp(b, "data", 4)) break;
+            if (fseek(f, (long)(n + (n & 1)), SEEK_CUR) != 0) break;
+        }
+    }
+    fclose(f);
+    return out >= 16 && out <= 65536 ? out : 0;
+}

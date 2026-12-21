@@ -233,3 +233,20 @@ void plat_check_unlocked(void)
 {
     if (s_lockDepth) { fprintf(stderr, "LOCK ERROR: frame %llu ended holding the audio lock (depth %d)\n", (unsigned long long)s_frame, s_lockDepth); exit(3); }
 }
+
+int plat_net_profiles(char names[][32], int max)
+{
+    if (max < 1) return 0;
+    snprintf(names[0], 32, "PC network");
+    return 1;
+}
+static int s_net;
+int plat_net_start(int profile) { (void)profile; s_net = 1; return 0; }
+int plat_net_state(char *ip, int n)
+{
+    if (!s_net) return -1;
+    snprintf(ip, n, "127.0.0.1");
+    return 4;
+}
+void plat_net_stop(void) { s_net = 0; }
+int plat_net_port(void) { return 8080; }

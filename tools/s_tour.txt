@@ -296,6 +296,7 @@ tap down
 tap down
 tap down
 tap down
+tap down
 tap x
 wait 3
 shot 41_gb_list

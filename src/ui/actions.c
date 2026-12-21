@@ -10,6 +10,9 @@
 #include "project.h"
 #include "storage.h"
 #include "syrum_host.h"
+#include "quad.h"
+#include "wav.h"
+#include "mixer.h"
 #include "../syrum/synth.h"
 
 void app_status(App *a, const char *msg)
@@ -64,7 +67,8 @@ void hist_undo(App *a, int redo)
     int typesChanged = 0;
     for (int c = 0; c < DSFL_CHANNELS; c++)
         if (tmp.ch[c].type != a->proj.ch[c].type || strcmp(tmp.ch[c].samplePath, a->proj.ch[c].samplePath) ||
-            tmp.ch[c].preset != a->proj.ch[c].preset || ((tmp.ch[c].flags ^ a->proj.ch[c].flags) & CH_FLAG_REV))
+            tmp.ch[c].preset != a->proj.ch[c].preset || ((tmp.ch[c].flags ^ a->proj.ch[c].flags) & CH_FLAG_REV) ||
+            (tmp.ch[c].type == CH_QUAD && memcmp(tmp.ch[c].slice, a->proj.ch[c].slice, 64)))
             typesChanged = 1;
     typesChanged |= tmp.numChannels != a->proj.numChannels;
     app_lock();
@@ -148,6 +152,11 @@ int act_add_channel(App *a, int type, int which)
         c->mixTrack = 4;
     } else if (type == CH_DRAW) {
         instr_apply_draw(c);
+        c->mixTrack = 3;
+    } else if (type == CH_QUAD) {
+        c->type = CH_QUAD;
+        c->kit = KIT_NONE;
+        quad_apply_preset(c, which);
         c->mixTrack = 3;
     } else if (type == CH_SYRUM) {
         c->type = CH_SYRUM;
@@ -625,4 +634,54 @@ void act_audio_clip(App *a, const char *path)
     if (!p->songMode) p->songMode = 1;
     snprintf(b, sizeof(b), "Audio clip on track %d, bar %d (%d bar%s) - SONG mode on", at + 1, a->plBar + 1, bars, bars == 1 ? "" : "s");
     app_status(a, b);
+}
+
+void act_wavetable(App *a, const char *path, int osc)
+{
+    char full[DSFL_PATH_MAX + 32];
+    snprintf(full, sizeof(full), "%s/%s", storage_root(), path);
+    WavSample w;
+    WavResult r = wav_load(full, 16u * 1024 * 1024, &w);
+    if (r != WAV_OK) {
+        char m[72];
+        snprintf(m, sizeof(m), "Can't load wavetable: %s", wav_error_str(r));
+        app_status(a, m);
+        return;
+    }
+    uint32_t fs = wav_cycle_len(full);
+    if (!fs) fs = w.frames % 2048 == 0 ? 2048 : w.frames <= 4096 ? w.frames : 2048;
+    if (fs > w.frames) fs = w.frames;
+    uint32_t nf = w.frames / fs ? w.frames / fs : 1;
+    static int32_t acc[SYR_FRAMES][SYR_DRAW_N];
+    int32_t pk = 1;
+    for (int f = 0; f < SYR_FRAMES; f++) {
+        uint32_t sf = nf > 1 ? (uint32_t)((f * (nf - 1) + (SYR_FRAMES - 1) / 2) / (SYR_FRAMES - 1)) : 0;
+        const int16_t *src = w.data + sf * fs;
+        for (int i = 0; i < SYR_DRAW_N; i++) {
+            uint32_t a0 = (uint32_t)((uint64_t)i * fs / SYR_DRAW_N), a1 = (uint32_t)((uint64_t)(i + 1) * fs / SYR_DRAW_N);
+            if (a1 <= a0) a1 = a0 + 1;
+            int64_t s = 0;
+            for (uint32_t k = a0; k < a1 && sf * fs + k < w.frames; k++) s += src[k];
+            acc[f][i] = (int32_t)(s / (int64_t)(a1 - a0));
+            if (abs(acc[f][i]) > pk) pk = abs(acc[f][i]);
+        }
+    }
+    free(w.data);
+    int ch = mixer_ext_channel(&a->proj);
+    if (ch < 0) {
+        ch = act_add_channel(a, CH_SYRUM, 0);
+        if (ch < 0) return;
+    } else hist_push(a);
+    SyrPatch *sp = (SyrPatch *)a->proj.syrum;
+    for (int f = 0; f < SYR_FRAMES; f++)
+        for (int i = 0; i < SYR_DRAW_N; i++) sp->user[osc][f][i] = (int8_t)(acc[f][i] * 127 / pk);
+    sp->p[P_A_TBL + osc * OSC_STRIDE] = SYR_USER_TABLE;
+    sp->p[P_A_ON + osc * OSC_STRIDE] = 1;
+    syrum_host_sync(&a->proj);
+    act_select_channel(a, ch);
+    const char *bn = strrchr(path, '/');
+    char m[72];
+    snprintf(m, sizeof(m), "%.30s in Syrum osc %c (%u frames)", bn ? bn + 1 : path, osc ? 'B' : 'A', (unsigned)nf);
+    app_status(a, m);
+    if (!a->tr.playing) audio_trigger(ch, 0);
 }

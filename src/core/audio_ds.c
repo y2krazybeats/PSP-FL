@@ -9,6 +9,7 @@
 #include "mixer.h"
 #include "synthkit.h"
 #include "wav.h"
+#include "quad.h"
 #include "export.h"
 #include "instr.h"
 #include "chop.h"
@@ -654,10 +655,11 @@ void audio_channels_shifted(int from)
 
 int audio_draw_update(int ch)
 {
-    if (ch < 0 || ch >= DSFL_CHANNELS || s_proj->ch[ch].type != CH_DRAW) return 0;
+    if (ch < 0 || ch >= DSFL_CHANNELS || (s_proj->ch[ch].type != CH_DRAW && s_proj->ch[ch].type != CH_QUAD)) return 0;
     MixZone z[MIX_ZONES];
     uint32_t bytes;
-    int n = instr_draw_render(instr_draw_wave(&s_proj->ch[ch]), z, MIX_ZONES, &bytes);
+    int n = s_proj->ch[ch].type == CH_QUAD ? quad_render(&s_proj->ch[ch], z, MIX_ZONES, &bytes)
+                                           : instr_draw_render(instr_draw_wave(&s_proj->ch[ch]), z, MIX_ZONES, &bytes);
     if (!n) return 0;
     app_lock();
     mixer_set_zones(&s_mix, ch, z, n);
@@ -675,7 +677,7 @@ int audio_setup_channel(int ch, char *err, int errLen)
     if (ch < 0 || ch >= DSFL_CHANNELS) return 0;
     Channel *c = &s_proj->ch[ch];
     err[0] = 0;
-    if (c->type == CH_DRAW) {
+    if (c->type == CH_DRAW || c->type == CH_QUAD) {
         Slot *s = &s_slot[ch];
         app_lock();
         mixer_set_sample(&s_mix, ch, NULL, 0, 0);
@@ -685,7 +687,7 @@ int audio_setup_channel(int ch, char *err, int errLen)
             s_used -= s->bytes;
         }
         memset(s, 0, sizeof(*s));
-        snprintf(s->label, sizeof(s->label), "Wave Draw");
+        snprintf(s->label, sizeof(s->label), "%s", c->type == CH_QUAD ? "Quadrosphere" : "Wave Draw");
         rom_gc();
         if (!audio_draw_update(ch)) {
             snprintf(err, errLen, "Out of memory");

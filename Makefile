@@ -6,7 +6,7 @@ INCDIR = src/plat src/core src/syrum src/ui
 CFLAGS = -O2 -G0 -Wall -Wno-format-truncation -std=gnu11 -mno-check-zero-division $(TESTFLAGS)
 CXXFLAGS = $(CFLAGS)
 ASFLAGS = $(CFLAGS)
-LIBS = -lpspgu -lpspaudio -lpsppower -lpspctrl -lpspdisplay -lpspusb -lpspusbstor -lpspkubridge -lm
+LIBS = -lpspnet_apctl -lpspnet_inet -lpspnet_resolver -lpspnet -lpsputility -lpspgu -lpspaudio -lpsppower -lpspctrl -lpspdisplay -lpspusb -lpspusbstor -lpspkubridge -lm
 BUILD_PRX = 1
 PSP_LARGE_MEMORY = 1
 EXTRA_TARGETS = EBOOT.PBP

@@ -39,4 +39,10 @@ void plat_usb_stop(void);
 int plat_usb_state(void);
 void plat_set_deadzone(int d);
 int plat_charging(void);
+
+int plat_net_profiles(char names[][32], int max);
+int plat_net_start(int profile);
+int plat_net_state(char *ip, int n);
+void plat_net_stop(void);
+int plat_net_port(void);
 #endif

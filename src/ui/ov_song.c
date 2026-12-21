@@ -283,3 +283,150 @@ void saveas_input(App *a, In *in)
         a->projFile[0] = 0;
     } else kb_open(a, s_sel == SA_TEMPLATE ? KB_TEMPLATE : KB_COLLECT, a->proj.name);
 }
+
+#include "share.h"
+#include "qrcodegen.h"
+
+enum { SH_PICK = 0, SH_CONNECT, SH_READY, SH_ERROR };
+static int s_shState, s_shProf, s_shNProf, s_shStage;
+static char s_shNames[8][32], s_shIp[32], s_shErr[64];
+static uint8_t s_qr[qrcodegen_BUFFER_LEN_FOR_VERSION(6)];
+static int s_qrOk;
+
+static const char *prof_name(int i)
+{
+    const char *bar = strchr(s_shNames[i], '|');
+    return bar ? bar + 1 : s_shNames[i];
+}
+
+static void share_connect(App *a)
+{
+    (void)a;
+    share_stop();
+    plat_net_stop();
+    s_shIp[0] = 0;
+    s_qrOk = 0;
+    s_shStage = 0;
+    int id = atoi(s_shNames[s_shProf]);
+    if (id <= 0) id = 1;
+    if (plat_net_start(id) != 0) {
+        s_shState = SH_ERROR;
+        snprintf(s_shErr, sizeof(s_shErr), "Couldn't start Wi-Fi - is the switch on?");
+        return;
+    }
+    s_shState = SH_CONNECT;
+}
+
+void share_open(App *a)
+{
+    if (a->tr.playing) act_play_toggle(a);
+    a->overlay = OV_SHARE;
+    s_shNProf = plat_net_profiles(s_shNames, 8);
+    s_shProf = 0;
+    if (!s_shNProf) {
+        s_shState = SH_ERROR;
+        snprintf(s_shErr, sizeof(s_shErr), "No Wi-Fi saved: PSP Settings > Network Settings");
+        return;
+    }
+    share_connect(a);
+}
+
+void share_tick(App *a)
+{
+    (void)a;
+    if (s_shState == SH_CONNECT) {
+        int st = plat_net_state(s_shIp, sizeof(s_shIp));
+        if (st < 0) {
+            s_shState = SH_ERROR;
+            snprintf(s_shErr, sizeof(s_shErr), "Wi-Fi didn't connect - try \x10 for another network");
+            plat_net_stop();
+        } else if (st < 4) s_shStage = st;
+        else {
+            if (share_start(plat_net_port()) != 0) {
+                s_shState = SH_ERROR;
+                snprintf(s_shErr, sizeof(s_shErr), "Couldn't open the share page");
+                return;
+            }
+            char url[64];
+            if (plat_net_port() == 80) snprintf(url, sizeof(url), "http://%s/", s_shIp);
+            else snprintf(url, sizeof(url), "http://%s:%d/", s_shIp, plat_net_port());
+            uint8_t tmp[qrcodegen_BUFFER_LEN_FOR_VERSION(6)];
+            s_qrOk = qrcodegen_encodeText(url, tmp, s_qr, qrcodegen_Ecc_MEDIUM, 1, 6, qrcodegen_Mask_AUTO, true);
+            s_shState = SH_READY;
+        }
+    } else if (s_shState == SH_READY) share_poll();
+}
+
+#define SW_W 380
+#define SW_H 186
+#define SW_X ((GW - SW_W) / 2)
+#define SW_Y (TB_H + 26)
+
+void share_draw(App *a, Surf *s)
+{
+    (void)a;
+    ui_dialog(s, SW_X, SW_Y, SW_W, SW_H, "Share to phone (Wi-Fi)");
+    int qx = SW_X + 10, qy = SW_Y + TITLE_H + 8, qs = 121;
+    gfx_fill(s, qx, qy, qs, qs, s_shState == SH_READY ? HEXC(0xFFFFFF) : C_LCD);
+    audit_obj(qx, qy, qs, qs, "(qr code)");
+    if (s_shState == SH_READY && s_qrOk) {
+        int n = qrcodegen_getSize(s_qr), sc = (qs - 8) / n, off = (qs - n * sc) / 2;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                if (qrcodegen_getModule(s_qr, x, y)) gfx_fill(s, qx + off + x * sc, qy + off + y * sc, sc, sc, HEXC(0x111111));
+    } else ui_icon(s, qx + qs / 2 - 6, qy + qs / 2 - 6, IC_SONG, HEXC(0x6E7A82));
+    int tx = qx + qs + 12, tw = SW_X + SW_W - 10 - tx, y = qy;
+    char b[96];
+    if (s_shState == SH_READY) {
+        snprintf(b, sizeof(b), "Connected to %s", s_shNProf ? prof_name(s_shProf) : "Wi-Fi");
+        ui_text_box(s, F_SMALL, tx, y, tw, 14, ui_fit(F_SMALL, b, tw), C_GREEN, AL_L);
+        y += 18;
+        ui_text_box(s, F_SMALL, tx, y, tw, 14, "On your phone, on the same Wi-Fi:", C_TEXT, AL_L);
+        y += 16;
+        if (plat_net_port() == 80) snprintf(b, sizeof(b), "http://%s", s_shIp);
+        else snprintf(b, sizeof(b), "http://%s:%d", s_shIp, plat_net_port());
+        gfx_fill(s, tx, y, tw, 20, C_LCD);
+        ui_text_box(s, F_BODY, tx + 6, y, tw - 12, 20, ui_fit(F_BODY, b, tw - 12), C_ACCENT, AL_L);
+        y += 26;
+        ui_text_box(s, F_SMALL, tx, y, tw, 14, "Scan the code or type the address,", HEXC(0xAEB9C0), AL_L);
+        y += 14;
+        ui_text_box(s, F_SMALL, tx, y, tw, 14, "then tap a WAV or song to save it.", HEXC(0xAEB9C0), AL_L);
+        y += 20;
+        if (share_files_sent()) snprintf(b, sizeof(b), "Sent %u - last: %s%s", share_files_sent(), share_last(), share_busy() ? " ..." : "");
+        else snprintf(b, sizeof(b), "Waiting for your phone...");
+        ui_text_box(s, F_SMALL, tx, y, tw, 14, ui_fit(F_SMALL, b, tw), HEXC(0xFFC27A), AL_L);
+    } else if (s_shState == SH_CONNECT) {
+        snprintf(b, sizeof(b), "Connecting to %s...", s_shNProf ? prof_name(s_shProf) : "Wi-Fi");
+        ui_text_box(s, F_SMALL, tx, y, tw, 14, ui_fit(F_SMALL, b, tw), C_TEXT, AL_L);
+        y += 20;
+        gfx_fill(s, tx, y, tw, 8, C_LCD);
+        gfx_fill(s, tx, y, tw * (s_shStage + 1) / 5, 8, C_ACCENT);
+        y += 16;
+        ui_text_box(s, F_SMALL, tx, y, tw, 14, "Turn the WLAN switch on if it's off", HEXC(0xAEB9C0), AL_L);
+    } else {
+        ui_text_box(s, F_SMALL, tx, y, tw, 14, ui_fit(F_SMALL, s_shErr, tw), C_REC, AL_L);
+        y += 20;
+        ui_text_box(s, F_SMALL, tx, y, tw, 14, "Exports also copy over USB (Menu)", HEXC(0xAEB9C0), AL_L);
+    }
+    gfx_hline(s, SW_X + 8, SW_Y + SW_H - 26, SW_W - 16, C_LINE);
+    if (s_shNProf > 1) snprintf(b, sizeof(b), "Network: %s   (\x10 next)", prof_name(s_shProf));
+    else snprintf(b, sizeof(b), "Files: PSP/GAME/PSPFL/exports + projects");
+    ui_text_box(s, F_SMALL, SW_X + 10, SW_Y + SW_H - 22, SW_W - 20, 16, ui_fit(F_SMALL, b, SW_W - 20), HEXC(0x9AA6AD), AL_L);
+}
+
+void share_input(App *a, In *in)
+{
+    if (in->down & BT_CIR) {
+        share_stop();
+        plat_net_stop();
+        s_shState = SH_PICK;
+        a->overlay = OV_NONE;
+        app_status(a, "Wi-Fi off - share page closed");
+        return;
+    }
+    if ((in->down & BT_TRI) && s_shNProf > 1) {
+        s_shProf = (s_shProf + 1) % s_shNProf;
+        share_connect(a);
+    }
+    if ((in->down & BT_CRO) && s_shState == SH_ERROR && s_shNProf) share_connect(a);
+}

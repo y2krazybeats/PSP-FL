@@ -28,7 +28,7 @@ int storage_init(void)
     if (!is_dir(s_root)) mkdir(s_root, 0777);
     s_ok = is_dir(s_root);
     if (!s_ok) return 0;
-    static const char *subs[] = { "samples", "kit", "projects", "exports", "rompler", "bounces", "kits", "midi", "syrum", "templates" };
+    static const char *subs[] = { "samples", "kit", "projects", "exports", "rompler", "bounces", "kits", "midi", "syrum", "templates", "wavetables" };
     char p[160];
     for (unsigned i = 0; i < sizeof(subs) / sizeof(subs[0]); i++) {
         storage_path(p, sizeof(p), subs[i]);

@@ -12,12 +12,13 @@
 #include "syrum_host.h"
 #include "../syrum/presets.h"
 #include "../syrum/synth.h"
+#include "quad.h"
 
-enum { N_ROOT, N_DIR, N_WAV, N_KIT, N_BANK, N_INST, N_ROM, N_SYNTH, N_SYRUM, N_DRAW, N_SONG };
-enum { R_RECENT, R_SAMPLES, R_KITS, R_DRUMS, R_INSTR, R_SYNTH, R_SYRUM, R_DRAW, R_SONGS, R_N };
+enum { N_ROOT, N_DIR, N_WAV, N_KIT, N_BANK, N_INST, N_ROM, N_SYNTH, N_SYRUM, N_DRAW, N_SONG, N_QUAD };
+enum { R_RECENT, R_SAMPLES, R_KITS, R_DRUMS, R_INSTR, R_SYNTH, R_SYRUM, R_WT, R_QUAD, R_DRAW, R_SONGS, R_N };
 static const char *k_root[R_N] = { "Recently added", "Samples", "Drum kits", "Built-in drums", "Instruments", "Synth presets",
-    "Syrum presets", "Wave Draw", "Songs" };
-static const int k_rootIcon[R_N] = { IC_STAR, IC_FOLDER, IC_FOLDER, IC_KIT, IC_PIANO, IC_SYNTH, IC_SYNTH, IC_SYNTH, IC_FOLDER };
+    "Syrum presets", "Wavetables (Serum)", "Quadrosphere", "Wave Draw", "Songs" };
+static const int k_rootIcon[R_N] = { IC_STAR, IC_FOLDER, IC_FOLDER, IC_KIT, IC_PIANO, IC_SYNTH, IC_SYNTH, IC_FOLDER, IC_SYNTH, IC_SYNTH, IC_FOLDER };
 static const char *k_kitName[KIT_COUNT] = { "808", "Kick", "Clap", "Hi-hat", "Snare", "Perc" };
 
 #define MAXN 700
@@ -276,6 +277,10 @@ static void rebuild(void)
             }
             break;
         case R_DRAW: push(N_DRAW, 1, r, "Wave Draw synth", NULL, 0); break;
+        case R_WT: list_dir("wavetables", 1, r); break;
+        case R_QUAD:
+            for (int i = 0; i < quad_preset_count(); i++) push(N_QUAD, 1, r, quad_preset_name(i), quad_preset_group(i), i);
+            break;
         case R_SONGS: {
             char full[PATHN];
             storage_path(full, sizeof(full), "projects");
@@ -366,6 +371,7 @@ void br_draw(App *a, Surf *s)
             uint32_t ms = (uint32_t)((uint64_t)audio_preview_frames() * 1000 / audio_preview_rate());
             snprintf(b, sizeof(b), "%u.%02u s   %u Hz", (unsigned)(ms / 1000), (unsigned)(ms % 1000 / 10), (unsigned)audio_preview_rate());
         } else if (n->kind == N_SYRUM) snprintf(b, sizeof(b), "Syrum %s", n->path);
+        else if (n->kind == N_QUAD) snprintf(b, sizeof(b), "Quadrosphere  %s", n->path);
         else if (n->kind == N_DIR) snprintf(b, sizeof(b), "Folder");
         else if (n->kind == N_SONG) snprintf(b, sizeof(b), "DS-FL / PSP-FL song");
         else b[0] = 0;
@@ -382,11 +388,13 @@ void br_draw(App *a, Surf *s)
     else if (tg >= 0) {
         snprintf(xb, sizeof(xb), "\x0E replace %s's sound", a->proj.ch[tg].name);
         xs = xb;
-    } else xs = "\x0E load in a new channel";
+    } else if (n && n->kind == N_WAV && n->root == R_WT) xs = "\x0E load into Syrum osc A";
+    else xs = "\x0E load in a new channel";
     ui_text_box(s, F_SMALL, PV_X + 6, y, PV_W - 12, 16, xs, C_TEXT, AL_L);
     y += 17;
     const char *ts = "";
-    if (n && (n->kind == N_DIR || (n->kind == N_ROOT && n->root == R_DRUMS))) ts = "\x10 load folder as a kit";
+    if (n && ((n->kind == N_DIR && n->root != R_WT) || (n->kind == N_ROOT && n->root == R_DRUMS))) ts = "\x10 load folder as a kit";
+    else if (n && n->kind == N_WAV && n->root == R_WT) ts = "\x10 load into Syrum osc B";
     else if (n && n->kind == N_WAV) ts = "\x10 drop it in the playlist";
 
     ui_text_box(s, F_SMALL, PV_X + 6, y, PV_W - 12, 16, ts, C_TEXT, AL_L);
@@ -424,6 +432,10 @@ static void load(App *a, Node *n, int addNew)
         }
         break;
     case N_WAV:
+        if (n->root == R_WT) {
+            act_wavetable(a, n->path, 0);
+            return;
+        }
         if (ch < 0) ch = act_add_channel(a, CH_SAMPLER, KIT_NONE);
         if (ch >= 0) act_load_sample(a, ch, n->path);
         break;
@@ -462,6 +474,32 @@ static void load(App *a, Node *n, int addNew)
         if (ch >= 0 && !a->tr.playing) audio_trigger(ch, 0);
         break;
     case N_SONG: song_guard(a, P_OPENFILE, n->path); return;
+    case N_QUAD:
+        if (ch < 0) {
+            app_status(a, "Rendering Quadrosphere...");
+            ui_frame_present(a);
+            ch = act_add_channel(a, CH_QUAD, n->idx);
+        } else {
+            hist_push(a);
+            Channel *c = &a->proj.ch[ch];
+            int vol = c->vol, mt = c->mixTrack;
+            int8_t pan = c->pan;
+            app_lock();
+            c->type = CH_QUAD;
+            c->kit = KIT_NONE;
+            c->samplePath[0] = 0;
+            quad_apply_preset(c, n->idx);
+            c->vol = (uint8_t)vol, c->pan = pan, c->mixTrack = (uint8_t)mt;
+            app_unlock();
+            app_status(a, "Rendering Quadrosphere...");
+            ui_frame_present(a);
+            audio_setup_channel(ch, err, sizeof(err));
+        }
+        if (ch >= 0) {
+            app_status(a, quad_preset_name(n->idx));
+            if (!a->tr.playing) audio_trigger(ch, 0);
+        }
+        break;
     default: return;
     }
     if (ch < 0) return;
@@ -516,12 +554,16 @@ void br_input(App *a, In *in)
         } else load(a, n, target(a) < 0);
     }
     if (in->down & BT_TRI) {
+        if (n->kind == N_WAV && n->root == R_WT) {
+            act_wavetable(a, n->path, 1);
+            return;
+        }
         if (n->kind == N_WAV) {
             audio_preview_stop();
             act_audio_clip(a, n->path);
             return;
         }
-        if (n->kind == N_DIR) act_load_kit(a, n->path);
+        if (n->kind == N_DIR && n->root != R_WT) act_load_kit(a, n->path);
         else if (n->kind == N_ROOT && n->root == R_DRUMS)
             for (int k = 0; k < KIT_COUNT; k++) {
                 Node t = { N_KIT, 1, 0, R_DRUMS, (int16_t)k, "", "" };

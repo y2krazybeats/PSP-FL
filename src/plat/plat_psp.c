@@ -11,6 +11,11 @@
 #include <pspusb.h>
 #include <pspusbstor.h>
 #include <kubridge.h>
+#include <psputility.h>
+#include <pspnet.h>
+#include <pspnet_inet.h>
+#include <pspnet_apctl.h>
+#include <pspsdk.h>
 #include "plat.h"
 
 PSP_MODULE_INFO("PSP-FL", PSP_MODULE_USER, 1, 0);
@@ -517,3 +522,66 @@ int plat_battery(void) { return scePowerIsBatteryExist() ? scePowerGetBatteryLif
 int plat_charging(void) { return scePowerIsBatteryExist() && (scePowerIsPowerOnline() || scePowerIsBatteryCharging()); }
 
 void plat_check_unlocked(void) {}
+
+static int s_netUp, s_netMods;
+
+int plat_net_profiles(char names[][32], int max)
+{
+    int n = 0;
+    for (int i = 1; i <= 10 && n < max; i++) {
+        if (sceUtilityCheckNetParam(i) != 0) continue;
+        netData d;
+        memset(&d, 0, sizeof(d));
+        sceUtilityGetNetParam(i, PSP_NETPARAM_NAME, &d);
+        snprintf(names[n], 32, "%d|%.28s", i, d.asString[0] ? d.asString : "Wi-Fi");
+        n++;
+    }
+    return n;
+}
+
+int plat_net_start(int profile)
+{
+    if (!s_netMods) {
+        if (sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON) < 0) return -1;
+        if (sceUtilityLoadNetModule(PSP_NET_MODULE_INET) < 0) {
+            sceUtilityUnloadNetModule(PSP_NET_MODULE_COMMON);
+            return -1;
+        }
+        s_netMods = 1;
+    }
+    if (!s_netUp) {
+        if (pspSdkInetInit() != 0) return -2;
+        s_netUp = 1;
+    }
+    return sceNetApctlConnect(profile) == 0 ? 0 : -3;
+}
+
+int plat_net_state(char *ip, int n)
+{
+    if (!s_netUp) return -1;
+    int st = 0;
+    if (sceNetApctlGetState(&st) != 0) return -1;
+    if (st == 4) {
+        union SceNetApctlInfo info;
+        memset(&info, 0, sizeof(info));
+        if (sceNetApctlGetInfo(8, &info) == 0) snprintf(ip, n, "%s", info.ip);
+        else snprintf(ip, n, "?");
+    }
+    return st;
+}
+
+void plat_net_stop(void)
+{
+    if (s_netUp) {
+        sceNetApctlDisconnect();
+        pspSdkInetTerm();
+        s_netUp = 0;
+    }
+    if (s_netMods) {
+        sceUtilityUnloadNetModule(PSP_NET_MODULE_INET);
+        sceUtilityUnloadNetModule(PSP_NET_MODULE_COMMON);
+        s_netMods = 0;
+    }
+}
+
+int plat_net_port(void) { return 80; }

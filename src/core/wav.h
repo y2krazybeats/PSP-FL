@@ -28,4 +28,6 @@ WavResult wav_load(const char *path, uint32_t maxBytes, WavSample *out);
 
 const char *wav_error_str(WavResult r);
 
+uint32_t wav_cycle_len(const char *path);
+
 #endif

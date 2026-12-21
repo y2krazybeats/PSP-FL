@@ -1011,3 +1011,10 @@ int syrum_voices(void)
     for (int i = 0; i < SYR_VOICES; i++) n += s_v[i].on;
     return n;
 }
+
+const int16_t *syrum_stock_spectrum(int t, int frame, int part)
+{
+    if (t < 0 || t >= STOCK_TABLES) t = 0;
+    if (frame < 0 || frame >= SYR_FRAMES) frame = 0;
+    return k_tables[t][frame][part ? 1 : 0];
+}

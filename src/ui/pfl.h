@@ -19,7 +19,7 @@ typedef struct {
     int L, R;
 } In;
 
-enum { OV_NONE = 0, OV_CHAN, OV_MENU, OV_FILES, OV_KB, OV_SYRUM, OV_HELP, OV_CHORD, OV_GB, OV_SETTINGS, OV_THEME, OV_PATMENU, OV_COLOUR, OV_USB, OV_AUTOTGT, OV_AUTO, OV_CONFIRM, OV_SAVEAS };
+enum { OV_NONE = 0, OV_CHAN, OV_MENU, OV_FILES, OV_KB, OV_SYRUM, OV_HELP, OV_CHORD, OV_GB, OV_SETTINGS, OV_THEME, OV_PATMENU, OV_COLOUR, OV_USB, OV_AUTOTGT, OV_AUTO, OV_CONFIRM, OV_SAVEAS, OV_QUAD, OV_SHARE };
 enum { P_NEW = 0, P_OPEN, P_MIDI, P_OPENFILE };
 enum { COL_CHANNEL = 0, COL_PATTERN, COL_TRACK };
 
@@ -99,6 +99,7 @@ void act_save(App *a, int asNew);
 void act_open(App *a, const char *file);
 void act_export(App *a, int song);
 void act_audio_clip(App *a, const char *path);
+void act_wavetable(App *a, const char *path, int osc);
 void song_guard(App *a, int what, const char *file);
 void confirm_draw(App *a, Surf *s);
 void confirm_input(App *a, In *in);
@@ -109,6 +110,13 @@ void act_new_from(App *a, int which, const char *tmpl);
 void act_save_template(App *a, const char *name);
 void act_collect(App *a, const char *name);
 void autosave_tick(App *a);
+void share_open(App *a);
+void share_tick(App *a);
+void share_draw(App *a, Surf *s);
+void share_input(App *a, In *in);
+void quad_open(App *a);
+void quad_draw(App *a, Surf *s);
+void quad_input(App *a, In *in);
 void act_project_changed(App *a, const char *msg);
 void act_channel_delete(App *a, int ch);
 void act_channel_dup(App *a, int ch);

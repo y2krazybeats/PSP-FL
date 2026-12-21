@@ -148,6 +148,7 @@ void syrum_render(int16_t *out, int frames);
 void syrum_poll(void);
 
 const char *syrum_table_name(int t);
+const int16_t *syrum_stock_spectrum(int t, int frame, int part);
 void syrum_frame_view(int osc, int frame, int16_t *out, int n);
 void syrum_morph_view(int osc, int16_t *out, int n);
 int syrum_wt_pos(int osc);
