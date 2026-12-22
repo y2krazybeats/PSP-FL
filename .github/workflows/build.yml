@@ -44,7 +44,7 @@ jobs:
       - run: pip install pillow
       - run: make -f Makefile.host
       - run: |
-          for s in tour settings snap v11 v12 touch; do bash tools/run_sim.sh tools/s_$s.txt shots_$s | tee out.txt; grep -q "overlaps: 0 | cut / off-screen text: 0" out.txt; done
+          for s in tour settings snap v11 v12 touch v13; do bash tools/run_sim.sh tools/s_$s.txt shots_$s | tee out.txt; grep -q "overlaps: 0 | cut / off-screen text: 0" out.txt; done
       - run: gcc -O1 -std=gnu11 -Isrc/core -Isrc/syrum -Isrc/plat -Isrc/ui tests/gb_test.c src/core/gb.c src/core/mixer.c src/core/engine.c -lm -o gb_test && ./gb_test
       - uses: actions/upload-artifact@v4
         if: always()

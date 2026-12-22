@@ -31,9 +31,9 @@ static const char *type_name(const Channel *c)
 {
     if (c->type == CH_ROMPLER && audio_bank_of(c->samplePath, NULL) >= 0) return "Instrument";
     switch (c->type) {
-    case CH_SYNTH: return "Synth";
+    case CH_SYNTH: return "Citrus";
     case CH_ROMPLER: return "Rompler";
-    case CH_SLICER: return "Slicer";
+    case CH_SLICER: return "Slyce-X";
     case CH_DRAW: return "Wave Draw";
     case CH_SYRUM: return "Syrum";
     case CH_QUAD: return "Quadrosphere";
@@ -100,7 +100,7 @@ static int build(App *a, Cell *c)
     if (smp) {
         int w = (CXW - 8) / 2;
         memset(&c[n], 0, sizeof(Cell) * 2);
-        c[n].kind = CK_WIDE, c[n].id = K_SLICE, c[n].label = "Slicer";
+        c[n].kind = CK_WIDE, c[n].id = K_SLICE, c[n].label = "Slyce-X";
         c[n].x = (int16_t)CX0, c[n].y = (int16_t)(CY + 128), c[n].w = (int16_t)w, c[n].h = 16;
         if (ch->type == CH_SLICER) {
             int m = s_sliceMode[a->sel];
@@ -273,7 +273,7 @@ void chan_input(App *a, In *in)
         if (m >= N_SLICE_MODES) {
             audio_slicer_off(a->sel);
             s_sliceMode[a->sel] = 0;
-            app_status(a, "Slicer off - plays the whole sample");
+            app_status(a, "Slyce-X off - plays the whole sample");
             break;
         }
         s_sliceMode[a->sel] = (int8_t)m;

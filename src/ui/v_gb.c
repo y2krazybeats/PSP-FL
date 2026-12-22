@@ -78,7 +78,7 @@ static void draw_env(Surf *s, const GBSlot *sl, Col c, int bright)
 void gb_draw(App *a, Surf *s)
 {
     GrossBeat *g = &a->proj.gb;
-    ui_dialog(s, GW_X, GW_Y, GW_W, GW_H, "Gross Beat - Master");
+    ui_dialog(s, GW_X, GW_Y, GW_W, GW_H, "Gross Beef - Master");
     gfx_fill(s, GW_X + 1, GY0, GW_W - 2, GW_Y + GW_H - 1 - GY0, C_GB_BG);
 
     ui_btn(s, LS_X, GY0 + 4, 62, 15, "TIME", s_kind == 0, s_zone == Z_LIST && 0);

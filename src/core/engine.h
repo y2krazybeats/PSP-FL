@@ -14,7 +14,7 @@
 #define DSFL_PL_TRACKS 16
 #define DSFL_PL_BARS 256
 #define DSFL_MAX_CLIPS 512
-#define DSFL_MIX_INSERTS 8
+#define DSFL_MIX_INSERTS 16
 #define DSFL_BPM_MIN 60
 #define DSFL_BPM_MAX 200
 #define DSFL_MAX_ROLL 4

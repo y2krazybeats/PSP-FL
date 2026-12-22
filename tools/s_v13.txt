@@ -1,0 +1,113 @@
+# v1.1 round 3: rack combos, 16 mixer inserts, Gross Beef half-speed presets, new names
+wait 20
+tap down
+tap down
+hold l sq 2
+wait 3
+shot r01_fill4
+hold l sq 2
+wait 3
+shot r02_fill2
+hold l sq 2
+wait 3
+hold l r right 2
+wait 3
+shot r03_fill8_shift
+hold l r up 2
+hold l r up 2
+wait 3
+shot r04_vel_up
+hold l r o 2
+wait 3
+shot r05_mute
+hold l r o 2
+hold l r x 2
+wait 3
+shot r06_solo
+hold l r x 2
+hold r sq 2
+wait 3
+shot r07_cleared
+hold l r o 2
+wait 3
+shot r07b_lr_circle_no_undo
+hold l r tri 2
+wait 3
+shot r08_dup_channel
+hold l r sq 2
+wait 3
+shot r09_clone_pattern
+tap l
+wait 3
+tap l
+wait 3
+shot m01_mixer
+tap left
+wait 2
+shot m02_mixer_ins16
+tap left
+tap left
+tap left
+tap left
+tap left
+tap left
+tap left
+tap left
+wait 2
+shot m03_mixer_ins8
+tap right
+tap right
+tap right
+tap right
+tap right
+tap right
+tap right
+tap right
+tap right
+wait 2
+shot m04_mixer_master
+tap select
+wait 3
+tap up
+tap up
+tap up
+tap up
+tap up
+wait 2
+shot g00_menu
+tap x
+wait 5
+tap up
+tap up
+tap up
+tap up
+wait 3
+shot g01_gb_halfspeed
+tap x
+tap sq
+wait 60
+shot g02_gb_playing
+tap sq
+tap tri
+wait 3
+tap up
+tap up
+tap up
+wait 3
+shot g03_gb_vol_new
+tap o
+wait 3
+tap select
+wait 3
+tap up
+tap up
+wait 2
+shot h00_menu_help
+tap x
+wait 5
+tap down
+tap down
+tap down
+wait 3
+shot h01_help_rack_combos
+quit

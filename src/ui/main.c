@@ -429,11 +429,11 @@ static void read_input(In *in)
 static void handle(App *a, In *in)
 {
     if ((in->tDown || in->tHeld || in->tUp) && touch_handle(a, in)) return;
-    if (in->L && (in->down & BT_CIR)) {
+    if (in->L && !in->R && (in->down & BT_CIR)) {
         hist_undo(a, 0);
         return;
     }
-    if (in->R && (in->down & BT_CIR)) {
+    if (in->R && !in->L && (in->down & BT_CIR)) {
         hist_undo(a, 1);
         return;
     }
@@ -441,7 +441,7 @@ static void handle(App *a, In *in)
         kb_input(a, in);
         return;
     }
-    if ((in->down & BT_SQU) && !((in->L || in->R) && !a->overlay && (a->scr == SC_ROLL || a->scr == SC_PLAYLIST))) act_play_toggle(a);
+    if ((in->down & BT_SQU) && !((in->L || in->R) && !a->overlay && (a->scr == SC_ROLL || a->scr == SC_PLAYLIST || a->scr == SC_RACK))) act_play_toggle(a);
     if (in->down & BT_SELECT) {
         if (a->overlay == OV_MENU) a->overlay = OV_NONE;
         else {

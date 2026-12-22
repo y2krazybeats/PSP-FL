@@ -57,7 +57,7 @@ tell us how it went in an issue.
 | L / R (tap) | Previous / next window: Browser, Channel rack, Piano roll, Playlist, Mixer |
 | □ | Play / stop |
 | START | Pattern or song mode |
-| SELECT | Menu: new, open, save, export WAV, import MIDI, USB, tempo, swing, Gross Beat, settings, themes, help |
+| SELECT | Menu: new, open, save, export WAV, import MIDI, USB, tempo, swing, Gross Beef, settings, themes, help |
 | L + ○ / R + ○ | Undo / redo |
 | R + analog stick | Box-select notes (piano roll) or clips (playlist) |
 | L + □ / R + □ | Duplicate the selection after itself / paste |
@@ -70,8 +70,8 @@ SELECT > How to use PSP-FL has a page of buttons for every window.
 
 | Instrument | What it does |
 |---|---|
-| Sampler | Plays any WAV or OGG. One-shots, or the Slicer (auto by hits, or 4 / 8 / 16 / 32 even slices) that puts a loop's slices across the keys. Reverse flips it. |
-| Synth | Two oscillators, a filter and an envelope, with presets for leads, pads, keys, plucks and basses. |
+| Sampler | Plays any WAV or OGG. One-shots, or Slyce-X (auto by hits, or 4 / 8 / 16 / 32 even slices) that puts a loop's slices across the keys. Reverse flips it. |
+| Citrus | Two oscillators, a filter and an envelope, with presets for leads, pads, keys, plucks and basses. |
 | Wave Draw | Draw one cycle of a waveform and play it. |
 | General MIDI | All 128 General MIDI sounds (from TimGM6mb). Comes in the zip. |
 | Syrum | A wavetable synth with its own editor and 42 presets. Load your own Serum wavetables into it. |
@@ -83,7 +83,10 @@ SELECT > How to use PSP-FL has a page of buttons for every window.
   as soon as you stop on them. ✕ loads a sound in a new channel and △ on a kit folder loads the whole
   kit onto the right channels.
 - **Channel rack:** steps for every channel, hi-hat rolls (R + ✕ on a step), velocity and pitch per
-  step, pattern length and tempo. △ on a channel opens its settings, colour and name.
+  step, pattern length and tempo. △ on a channel opens its settings, colour and name. L + □ fills
+  the channel's steps (every 4, press again for 2, again for 8) and R + □ clears them. With L + R
+  held: □ clones the pattern, △ duplicates the channel, ○ mutes it, ✕ solos it, ←→ shifts its
+  steps and ↑↓ turns every step's velocity up or down.
 - **Piano roll:** notes, chords with the chord stamp, slides for 808 glides, ghost notes from the
   other channels. L + ←→ changes the snap and L + ✕ turns snap off, so you can slide notes off the
   grid for a looser feel. Select a box of notes with R + stick (add L for every key, like dragging the
@@ -94,9 +97,11 @@ SELECT > How to use PSP-FL has a page of buttons for every window.
   can be muted, and automation clips draw volume, pan, filter and send curves. The same select,
   move, duplicate and paste tools as the piano roll, R + ✕ cuts a clip in two, L + ←→ makes a clip
   shorter or longer, and L + stick zooms. △ on a WAV in the Browser drops it in as an audio clip.
-- **Mixer:** 8 inserts and a master. Each insert has EQ, delay and reverb sends and ducking; the master
+- **Mixer:** 16 inserts and a master (8 on screen, ←→ scrolls). Each insert has EQ, delay and reverb sends and ducking; the master
   has a soft clipper, delay and reverb.
-- **Gross Beat** on the master: TIME and VOLUME slots, a 1-bar envelope you can edit, MIX and SMOOTH.
+- **Gross Beef** on the master (our take on FL's Gross Beat): TIME and VOLUME slots, a 1-bar
+  envelope you can edit, MIX and SMOOTH. Half-speed slots: 1/2 Speed (a bar), 1/2 Spd 2 Bt and
+  1/2 Spd 1 Bt (restart every 2 beats or every beat), plus 3/4 Speed and 1/4 Speed.
   In the playlist, L + △ puts a TIME slot on just one bar.
 
 ## Getting your sounds on it

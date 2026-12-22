@@ -10,6 +10,20 @@
 #define FD_H 120
 #define FX_X 325
 #define FX_W (GW - 3 - FX_X - 2)
+#define MS_VIS 8
+
+static int s_off = 1;
+
+static void keep_sel(App *a)
+{
+    if (a->mxSel <= 0) return;
+    if (a->mxSel < s_off) s_off = a->mxSel;
+    if (a->mxSel > s_off + MS_VIS - 1) s_off = a->mxSel - MS_VIS + 1;
+    if (s_off < 1) s_off = 1;
+    if (s_off > DSFL_MIX_INSERTS - MS_VIS + 1) s_off = DSFL_MIX_INSERTS - MS_VIS + 1;
+}
+
+static int slot_track(int slot) { return slot ? s_off + slot - 1 : 0; }
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -119,8 +133,8 @@ static int peak_pct(uint16_t pk)
 static void strip_name(App *a, int t, char *out)
 {
     const char *n = a->proj.mix[t].name;
-    if (!strncmp(n, "Insert", 6)) sprintf(out, "FX %d", t);
-    else sprintf(out, "%.7s", n);
+    if (!strncmp(n, "Insert", 6)) snprintf(out, 12, "FX %d", t & 31);
+    else snprintf(out, 12, "%.7s", n);
 }
 
 void mix_draw(App *a, Surf *s)
@@ -130,13 +144,16 @@ void mix_draw(App *a, Surf *s)
     strip_name(a, a->mxSel, nm);
     snprintf(b, sizeof(b), "Mixer - %s", a->mxSel ? nm : "Master");
     ui_window(s, WIN_X, WIN_Y, WIN_W, WIN_H, b, a->clipped ? "CLIPPING" : "");
-    for (int t = 0; t < MIX_TRACKS; t++) {
+    keep_sel(a);
+    for (int sl = 0; sl <= MS_VIS; sl++) {
+        int t = slot_track(sl);
         MixTrack *m = &p->mix[t];
-        int x = MS_X + t * MS_W, sel = t == a->mxSel, cx = x + MS_W / 2;
+        int x = MS_X + sl * MS_W, sel = t == a->mxSel, cx = x + MS_W / 2;
         gfx_fill(s, x, IN_Y + 1, MS_W - 2, IN_B - IN_Y - 1, sel ? HEXC(0x4D585F) : HEXC(0x3F494F));
         gfx_vline(s, x + MS_W - 2, IN_Y + 1, IN_B - IN_Y - 1, C_LINE);
         if (sel) gfx_hline(s, x, IN_Y + 1, MS_W - 2, C_ACCENT);
-        snprintf(b, sizeof(b), "%s", t ? (char[4]){ (char)('0' + t), 0 } : "M");
+        if (t) snprintf(b, sizeof(b), "%d", t);
+        else snprintf(b, sizeof(b), "M");
         gfx_fill(s, x + 4, IN_Y + 4, MS_W - 10, 11, C_LCD);
         audit_inside(x + 4, IN_Y + 4, MS_W - 10, 11, x, IN_Y + 1, MS_W - 2, 16, 3, "strip number");
         ui_text_box(s, F_SMALL, x + 4, IN_Y + 4, MS_W - 10, 11, b, t ? C_LCD_TXT : C_ACCENT, AL_C);
@@ -169,7 +186,7 @@ void mix_draw(App *a, Surf *s)
     gfx_rect(s, FX_X, IN_Y + 1, FX_W, IN_B - IN_Y - 1, C_LINE);
     audit_border(FX_X, IN_Y + 1, FX_W, IN_B - IN_Y - 1, 0, "fx panel");
     strip_name(a, a->mxSel, nm);
-    snprintf(b, sizeof(b), a->mxSel ? "Insert %d - %s" : "Master   \x10 Gross Beat", a->mxSel, nm);
+    snprintf(b, sizeof(b), a->mxSel ? "Insert %d - %s" : "Master   \x10 Gross Beef", a->mxSel, nm);
     gfx_grad(s, FX_X + 1, IN_Y + 2, FX_W - 2, 14, HEXC(0x4A545A), HEXC(0x40494F));
     ui_text_box(s, F_SMALL, FX_X + 6, IN_Y + 2, FX_W - 12, 14, b, C_TEXT, AL_L);
     const Sect *sc = a->mxSel ? k_ins : k_mst;
@@ -245,8 +262,9 @@ void mix_input(App *a, In *in)
 void mix_touch(App *a, In *in)
 {
     if (!(in->tDown || in->tHeld)) return;
-    int t = (in->tsx - MS_X) / MS_W;
-    if (in->tsx < MS_X || t < 0 || t >= MIX_TRACKS) return;
+    int sl = (in->tsx - MS_X) / MS_W;
+    if (in->tsx < MS_X || sl < 0 || sl > MS_VIS) return;
+    int t = slot_track(sl);
     if (in->tDown) {
         a->mxSel = t;
         a->mxRow = -2;

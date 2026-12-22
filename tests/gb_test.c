@@ -33,6 +33,12 @@ int main(void)
     GBSlot s;
     gb_slot_get(&g, 0, find(&g, 0, "1/2 Speed"), &s);
     CHECK(fabsf(speed(&s, 2) - 0.5f) < 0.01f, "1/2 Speed speed %f", speed(&s, 2));
+    static const struct { const char *n; float at, want; } k_half[] = { { "1/2 Spd 2 Bt", 1.0f, 0.5f }, { "1/2 Spd 2 Bt", 3.0f, 0.5f },
+        { "1/2 Spd 1 Bt", 0.5f, 0.5f }, { "1/2 Spd 1 Bt", 3.5f, 0.5f }, { "3/4 Speed", 2.0f, 0.75f }, { "1/4 Speed", 2.0f, 0.25f } };
+    for (int i = 0; i < (int)(sizeof(k_half) / sizeof(k_half[0])); i++) {
+        gb_slot_get(&g, 0, find(&g, 0, k_half[i].n), &s);
+        CHECK(fabsf(speed(&s, k_half[i].at) - k_half[i].want) < 0.01f, "%s speed %f", k_half[i].n, speed(&s, k_half[i].at));
+    }
     gb_slot_get(&g, 0, find(&g, 0, "X2 Speed"), &s);
     CHECK(fabsf(speed(&s, 2) - 2.0f) < 0.01f, "X2 Speed %f", speed(&s, 2));
     gb_slot_get(&g, 0, find(&g, 0, "Reverse"), &s);

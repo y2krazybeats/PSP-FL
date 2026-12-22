@@ -27,10 +27,30 @@ Everything here came from what people asked for after v1.0.
 - △ on a WAV in the Browser drops it into the playlist as an audio clip (and turns on SONG mode).
 
 **Sampler**
-- Slicer in the channel settings: auto (cuts at the hits) or 4, 8, 16 or 32 even slices. Slice 1
+- Slyce-X in the channel settings: auto (cuts at the hits) or 4, 8, 16 or 32 even slices. Slice 1
   plays on C4, slice 2 on C#4 and so on, so you can flip a loop in the piano roll. The slices show on
   the waveform.
 - Reverse in the channel settings plays a WAV backwards (saved with the song).
+
+**Channel rack**
+- L + □ fills the channel's steps every 4 (press again for every 2, again for every 8). R + □ clears
+  them.
+- Three-button combos with L + R held: □ clones the pattern, △ duplicates the channel, ○ mutes it,
+  ✕ solos it, ←→ shifts its steps, ↑↓ turns every step's velocity up or down. New help page:
+  Rack combos.
+
+**Mixer**
+- 16 inserts instead of 8 (one for every channel). The mixer shows 8 at a time and scrolls with
+  ←→. DS-FL opens these songs too; channels on inserts 9-16 play through insert 8 there.
+
+**Gross Beef** (was Gross Beat)
+- New TIME slots for half speed: 1/2 Spd 2 Bt and 1/2 Spd 1 Bt (half speed that restarts every 2
+  beats or every beat), 3/4 Speed and 1/4 Speed. 1/2 Speed (a whole bar) is still there.
+- New VOLUME slots: Sidechain 1/2, Half Bar Gate, Fade In 2 Bt, Fade Out 2 Bt.
+
+**New names**
+- Gross Beat is now Gross Beef, the slicer is Slyce-X and the Synth is Citrus (Syrum and
+  Quadrosphere keep their names). Songs open the same as before.
 
 **Songs**
 - New song asks: empty (no beat), the starter beat, or one of your templates.

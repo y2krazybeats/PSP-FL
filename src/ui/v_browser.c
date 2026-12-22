@@ -16,7 +16,7 @@
 
 enum { N_ROOT, N_DIR, N_WAV, N_KIT, N_BANK, N_INST, N_ROM, N_SYNTH, N_SYRUM, N_DRAW, N_SONG, N_QUAD };
 enum { R_RECENT, R_SAMPLES, R_KITS, R_DRUMS, R_INSTR, R_SYNTH, R_SYRUM, R_WT, R_QUAD, R_DRAW, R_SONGS, R_N };
-static const char *k_root[R_N] = { "Recently added", "Samples", "Drum kits", "Built-in drums", "Instruments", "Synth presets",
+static const char *k_root[R_N] = { "Recently added", "Samples", "Drum kits", "Built-in drums", "Instruments", "Citrus presets",
     "Syrum presets", "Wavetables (Serum)", "Quadrosphere", "Wave Draw", "Songs" };
 static const int k_rootIcon[R_N] = { IC_STAR, IC_FOLDER, IC_FOLDER, IC_KIT, IC_PIANO, IC_SYNTH, IC_SYNTH, IC_FOLDER, IC_SYNTH, IC_SYNTH, IC_FOLDER };
 static const char *k_kitName[KIT_COUNT] = { "808", "Kick", "Clap", "Hi-hat", "Snare", "Perc" };

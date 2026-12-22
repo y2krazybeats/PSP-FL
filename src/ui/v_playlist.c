@@ -568,8 +568,8 @@ void pl_input(App *a, In *in)
             uint8_t *l = &p->gb.lane[a->plBar];
             *l = *l ? 0 : (uint8_t)(p->gb.timeSlot + 1);
             char b[64];
-            if (*l) snprintf(b, sizeof(b), "Gross Beat \"%s\" in bar %d", gb_slot_name(&p->gb, 0, *l - 1), a->plBar + 1);
-            else snprintf(b, sizeof(b), "Gross Beat off in bar %d", a->plBar + 1);
+            if (*l) snprintf(b, sizeof(b), "Gross Beef \"%s\" in bar %d", gb_slot_name(&p->gb, 0, *l - 1), a->plBar + 1);
+            else snprintf(b, sizeof(b), "Gross Beef off in bar %d", a->plBar + 1);
             app_status(a, b);
             audio_gb_prepare();
         }

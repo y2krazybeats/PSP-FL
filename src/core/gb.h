@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 enum { GBM_CURVE = 0, GBM_HOLD = 2, GBM_STAIRS = 3, GBM_PULSE = 5, GBM_WAVE = 6, GBM_CURVE2 = 7, GBM_SMOOTH = 10 };
-#define GB_SLOTS 36
+#define GB_SLOTS 40
 #define GB_EDIT_PTS 48
 #define GB_EDITS 8
 #define GB_LANE_BARS 255

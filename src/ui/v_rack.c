@@ -155,12 +155,124 @@ void rack_draw(App *a, Surf *s)
     ui_scroll(s, 466, RK_Y, RK_ROWS * RK_RH, a->rkScroll, RK_ROWS, rows);
 }
 
+static void rack_combo(App *a, In *in)
+{
+    Project *p = &a->proj;
+    int ch = a->rkRow, len = pat_len(a);
+    char b[40];
+    if (in->down & BT_SQU) {
+        hist_push(a);
+        app_lock();
+        int d = engine_pattern_clone(p, p->curPat);
+        app_unlock();
+        if (d < 0) app_status(a, "No empty pattern to clone into");
+        else {
+            act_set_pattern(a, d);
+            app_status(a, "Pattern cloned - editing the copy");
+        }
+        return;
+    }
+    if (ch >= p->numChannels) return;
+    Channel *c = &p->ch[ch];
+    if (in->down & BT_TRI) {
+        act_channel_dup(a, ch);
+        return;
+    }
+    if (in->down & BT_CIR) {
+        hist_push(a);
+        c->mute ^= 1;
+        app_status(a, c->mute ? "Channel muted" : "Channel unmuted");
+        return;
+    }
+    if (in->down & BT_CRO) {
+        hist_push(a);
+        c->solo ^= 1;
+        app_status(a, c->solo ? "Channel solo on" : "Channel solo off");
+        return;
+    }
+    Step *row = p->pat[p->curPat].steps[ch];
+    if (in->rep & (BT_LEFT | BT_RIGHT)) {
+        if (p->notesIn[p->curPat][ch]) {
+            app_status(a, "Uses the piano roll - shift notes there");
+            return;
+        }
+        hist_push(a);
+        app_lock();
+        Step t;
+        if (in->rep & BT_RIGHT) {
+            t = row[len - 1];
+            memmove(&row[1], &row[0], sizeof(Step) * (len - 1));
+            row[0] = t;
+        } else {
+            t = row[0];
+            memmove(&row[0], &row[1], sizeof(Step) * (len - 1));
+            row[len - 1] = t;
+        }
+        app_unlock();
+        app_status(a, (in->rep & BT_RIGHT) ? "Steps shifted right" : "Steps shifted left");
+        return;
+    }
+    if (in->rep & (BT_UP | BT_DOWN)) {
+        int dv = (in->rep & BT_UP) ? 8 : -8, any = 0, last = 100;
+        hist_push(a);
+        app_lock();
+        for (int i = 0; i < len; i++)
+            if (row[i].on) {
+                int v = (row[i].vel ? row[i].vel : 100) + dv;
+                row[i].vel = (uint8_t)(v < 8 ? 8 : v > 127 ? 127 : v);
+                last = row[i].vel, any = 1;
+            }
+        app_unlock();
+        if (any) snprintf(b, sizeof(b), "Step velocity %d", last);
+        else snprintf(b, sizeof(b), "No steps on this channel");
+        app_status(a, b);
+    }
+}
+
+static void rack_fill(App *a, int ch)
+{
+    static const int k_every[3] = { 4, 2, 8 };
+    static int s_i, s_ch = -1, s_pat = -1;
+    Project *p = &a->proj;
+    if (p->notesIn[p->curPat][ch]) {
+        app_status(a, "Uses the piano roll - can't fill steps");
+        return;
+    }
+    if (s_ch == ch && s_pat == p->curPat) s_i = (s_i + 1) % 3;
+    else s_i = 0;
+    s_ch = ch, s_pat = p->curPat;
+    int n = k_every[s_i], len = pat_len(a);
+    Step *row = p->pat[p->curPat].steps[ch];
+    hist_push(a);
+    app_lock();
+    for (int i = 0; i < len; i++) {
+        row[i].on = (uint8_t)(i % n == 0);
+        if (row[i].on && !row[i].vel) row[i].vel = 100;
+    }
+    app_unlock();
+    char b[40];
+    snprintf(b, sizeof(b), "Filled every %d steps (L+\x11 again)", n);
+    app_status(a, b);
+}
+
 void rack_input(App *a, In *in)
 {
     Project *p = &a->proj;
     int len = pat_len(a);
     int base = a->rkPage * RK_VIS;
     int visCols = len - base < RK_VIS ? len - base : RK_VIS;
+    if (in->L && in->R) {
+        rack_combo(a, in);
+        return;
+    }
+    if (in->L && (in->down & BT_SQU)) {
+        if (a->rkRow < p->numChannels) rack_fill(a, a->rkRow);
+        return;
+    }
+    if (in->R && (in->down & BT_SQU)) {
+        if (a->rkRow < p->numChannels) act_channel_clear(a, a->rkRow);
+        return;
+    }
     if (in->L) {
         if (in->rep & BT_UP) p->bpm = (uint16_t)engine_clamp_bpm(p->bpm + 1);
         if (in->rep & BT_DOWN) p->bpm = (uint16_t)engine_clamp_bpm(p->bpm - 1);

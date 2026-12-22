@@ -600,10 +600,11 @@ int midi_import(Project *p, const char *path, const char *kitHint, char *msg, in
     p->bpm = (uint16_t)engine_clamp_bpm(bpm);
     p->swing = 0;
     p->songMode = 1;
-    static const char *mx[] = { "Master", "Drums", "Bass", "Keys", "Lead", "Pad", "Ins 6", "Ins 7", "Ins 8" };
+    static const char *mx[] = { "Master", "Drums", "Bass", "Keys", "Lead", "Pad" };
     for (int m = 0; m <= DSFL_MIX_INSERTS; m++) {
         memset(&p->mix[m], 0, sizeof(p->mix[m]));
-        snprintf(p->mix[m].name, DSFL_NAME_MAX, "%s", mx[m]);
+        if (m < 6) snprintf(p->mix[m].name, DSFL_NAME_MAX, "%s", mx[m]);
+        else snprintf(p->mix[m].name, DSFL_NAME_MAX, "Ins %d", m & 31);
         p->mix[m].vol = 100;
     }
     p->mix[MX_KEYS].rev = 30;

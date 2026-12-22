@@ -12,7 +12,7 @@ static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v;
 
 enum { M_NEW, M_OPEN, M_SAVE, M_SAVEAS, M_SEP1, M_EXPSONG, M_EXPPAT, M_MIDI, M_USB, M_SHARE, M_SEP2, M_BPM, M_SWING, M_METRO, M_GB, M_SEP3, M_SETTINGS, M_THEME, M_HELP, M_QUIT, M_N };
 static const char *k_menu[M_N] = { "New song...", "Open song...", "Save", "Save as...", "", "Export song as WAV", "Export pattern as WAV",
-    "Import MIDI...", "USB: add sounds...", "Share to phone...", "", "Tempo", "Swing", "Metronome", "Gross Beat...", "", "Settings...", "Theme...", "How to use PSP-FL", "Quit" };
+    "Import MIDI...", "USB: add sounds...", "Share to phone...", "", "Tempo", "Swing", "Metronome", "Gross Beef...", "", "Settings...", "Theme...", "How to use PSP-FL", "Quit" };
 #define MN_X 2
 #define MN_Y (TB_H - 1)
 #define MN_W 190
@@ -362,6 +362,11 @@ static const HelpPage k_help[] = {
           { "\x13+\x0E", "On a step: hi-hat roll x2 / x3 / x4" }, { "\x13+\x18\x19", "Next / previous pattern" },
           { "\x12+\x18\x19", "Tempo" }, { "\x12+\x1A\x1B", "Pattern length" },
           { "\x0E  \x0F  \x06", "On a name: hear it, mute, volume / pan" }, { "\x10", "Channel settings: colour, rename  (+ adds one)" } } },
+    { "Rack combos", "Extra moves in the channel rack.",
+        { { "\x12+\x11", "Fill steps: every 4, again: 2, again: 8" }, { "\x13+\x11", "Clear this channel's steps" },
+          { "\x12+\x13+\x11", "Clone the pattern" }, { "\x12+\x13+\x10", "Duplicate the channel" },
+          { "\x12+\x13+\x0F", "Mute the channel" }, { "\x12+\x13+\x0E", "Solo the channel" },
+          { "\x12+\x13+\x1A\x1B", "Shift the steps left / right" }, { "\x12+\x13+\x18\x19", "All step velocities up / down" } } },
     { "Piano roll", "Notes for the selected channel.",
         { { "\x18\x19  \x1A\x1B", "Key,  time" }, { "\x0E  \x0F", "Add a note (or chord),  delete it" },
           { "\x06", "Length \x1F, velocity \x1E" }, { "\x13+\x05", "Move the note under the cursor" },
@@ -374,30 +379,30 @@ static const HelpPage k_help[] = {
           { "\x10", "Pattern menu: new, clone, colour, automation" },
           { "\x06  \x12+\x1A\x1B", "On a clip: longer / shorter" }, { "\x0E", "On an automation clip: edit its curve" },
           { "\x13+\x05", "Move a clip" }, { "\x12+\x0E  \x12+\x0F", "Play from here,  mute the track" },
-          { "\x12+\x10", "Gross Beat in this bar (orange line)" } } },
+          { "\x12+\x10", "Gross Beef in this bar (orange line)" } } },
     { "Select + copy", "Piano roll and playlist, like Ctrl in FL.",
         { { "\x13+\x06", "Box-select notes or clips (copies them)" }, { "\x12+\x13+\x06", "Box over every key / track" },
           { "\x12+\x13+\x11", "Select everything" }, { "\x13+\x05", "Move what's selected" },
           { "\x12+\x11  \x13+\x11", "Duplicate after itself,  paste here" }, { "\x12+\x10", "Roll: legato (stretch to the next note)" },
           { "\x13+\x10  \x13+\x0E", "Cut here: roll note,  playlist clip" }, { "\x0F  \x0E", "Delete selection,  \x0E on empty: deselect" },
           { "\x12+\x06", "Zoom in / out" } } },
-    { "Sampler + slicer", "\x10 on a channel, then Slicer or Reverse.",
-        { { "Slicer", "Off, auto (by hits), 4, 8, 16, 32 slices" }, { "", "Slice 1 plays on C4, slice 2 on C#4..." },
+    { "Sampler + Slyce-X", "\x10 on a channel, then Slyce-X or Reverse.",
+        { { "Slyce-X", "Off, auto (by hits), 4, 8, 16, 32 slices" }, { "", "Slice 1 plays on C4, slice 2 on C#4..." },
           { "", "Play the slices in the piano roll to flip it" }, { "Reverse", "Plays the WAV backwards" },
           { "\x10", "Browser, on a WAV: drop it in the playlist" }, { "", "WAV, OGG and FL Studio's own WAVs load" },
           { "", "Wavetables (Serum) folder: \x0E osc A, \x10 osc B" },
           { "", "Quadrosphere: 4-layer pads, keys, bells, lofi" } } },
     { "Mixer", "Levels, pan and effects for every insert.",
-        { { "\x1A\x1B", "Pick an insert" }, { "\x18\x19", "Fader, pan, then the effects" }, { "\x06", "Turn it (see Knobs)" },
+        { { "\x1A\x1B", "Pick an insert (16, scrolls)" }, { "\x18\x19", "Fader, pan, then the effects" }, { "\x06", "Turn it (see Knobs)" },
           { "\x0E  \x0F", "Solo,  mute" }, { "", "Inserts: EQ, delay + reverb sends, duck" },
-          { "", "Master: soft clipper, delay, reverb" }, { "\x10", "Insert: its channel.  Master: Gross Beat" } } },
+          { "", "Master: soft clipper, delay, reverb" }, { "\x10", "Insert: its channel.  Master: Gross Beef" } } },
     { "Knobs + faders", "One way to turn everything.",
         { { "\x06 \x1E", "Turn.  Push further = turns faster" }, { "\x12/\x13 + \x06", "Same, ten times finer" },
           { "\x12/\x13 + \x18\x19", "Nudge one step (hold: keeps turning)" }, { "\x12/\x13 + \x1A\x1B", "Jump a tenth of the range" },
           { "\x1C", "Settings > Turn knobs with: stick or d-pad" },
           { "", "L / R tapped on their own still switch windows" } } },
-    { "Gross Beat", "Time and volume effects on the master.",
-        { { "\x1C", "Menu > Gross Beat  (or \x10 on Master)" }, { "\x10", "TIME / VOLUME slots" },
+    { "Gross Beef", "Time and volume effects on the master.",
+        { { "\x1C", "Menu > Gross Beef  (or \x10 on Master)" }, { "\x10", "TIME / VOLUME slots" },
           { "\x0E", "On / off with the slot you're on" }, { "\x1B", "Edit the curve" }, { "\x06  \x0E", "Move a point,  add one" },
           { "\x13+\x0E", "Delete a point" }, { "\x12+\x06", "Bend the curve" }, { "\x12+\x10", "Playlist: just this bar" } } },
     { "Settings + files", "Saving, exporting and the app itself.",
@@ -416,6 +421,7 @@ static const HelpPage k_help[] = {
 #define HP_TW 96
 #define HP_KW 74
 #define HP_RH 17
+#define HP_LH (18 * NHELP <= HP_H - TITLE_H - 15 ? 18 : (HP_H - TITLE_H - 15) / NHELP)
 
 void help_draw(App *a, Surf *s)
 {
@@ -424,12 +430,12 @@ void help_draw(App *a, Surf *s)
 
     gfx_fill(s, HP_X + 5, top, HP_TW, bottom - top, HEXC(0x2B3337));
     for (int i = 0; i < NHELP; i++) {
-        int y = top + 3 + i * 18, cur = i == a->ovSel;
+        int y = top + 3 + i * HP_LH, cur = i == a->ovSel;
         if (cur) {
-            gfx_round_aa(s, HP_X + 7, y, HP_TW - 4, 16, 3, HEXC(0x4F5B62));
-            gfx_fill(s, HP_X + 7, y + 3, 2, 10, C_ACCENT);
+            gfx_round_aa(s, HP_X + 7, y, HP_TW - 4, HP_LH - 2, 3, HEXC(0x4F5B62));
+            gfx_fill(s, HP_X + 7, y + 3, 2, HP_LH - 8, C_ACCENT);
         }
-        ui_text_box(s, F_SMALL, HP_X + 14, y, HP_TW - 14, 16, k_help[i].title, cur ? HEXC(0xFFC27A) : HEXC(0xC5CED3), AL_L);
+        ui_text_box(s, F_SMALL, HP_X + 14, y, HP_TW - 14, HP_LH - 2, k_help[i].title, cur ? HEXC(0xFFC27A) : HEXC(0xC5CED3), AL_L);
     }
 
     const HelpPage *pg = &k_help[a->ovSel];
@@ -519,7 +525,7 @@ int help_touch(App *a, In *in)
     if (!in->tDown) return 1;
     int top = HP_Y + TITLE_H + 4;
     if (in->tx >= HP_X + 5 && in->tx < HP_X + 5 + HP_TW && in->ty >= top) {
-        int i = (in->ty - top - 3) / 18;
+        int i = (in->ty - top - 3) / HP_LH;
         if (i >= 0 && i < NHELP) a->ovSel = i;
         return 1;
     }

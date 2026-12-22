@@ -20,7 +20,7 @@ static const char *k_names[DSFL_DEFAULT_CHANNELS] = { "Kick", "Clap", "Hat", "Sn
 static const uint8_t k_kitFor[DSFL_DEFAULT_CHANNELS] = { KIT_KICK, KIT_CLAP, KIT_HAT, KIT_SNARE, KIT_PERC };
 static const uint8_t k_mixFor[DSFL_DEFAULT_CHANNELS] = { 1, 1, 2, 1, 1 };
 static const char *k_mixNames[DSFL_MIX_INSERTS + 1] = { "Master", "Drums", "Hats", "Synth", "Keys", "Audio", "Insert 6", "Insert 7",
-    "Insert 8" };
+    "Insert 8", "Insert 9", "Insert 10", "Insert 11", "Insert 12", "Insert 13", "Insert 14", "Insert 15", "Insert 16" };
 
 void engine_set_kit_defaults(Channel *c, int kit)
 {
