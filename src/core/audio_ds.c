@@ -749,7 +749,7 @@ int audio_setup_channel(int ch, char *err, int errLen)
     }
     memset(s, 0, sizeof(*s));
     if (c->type == CH_SYNTH) {
-        snprintf(s->label, sizeof(s->label), "DS Synth");
+        snprintf(s->label, sizeof(s->label), "%s", instr_synth(c->preset)->name);
         rom_gc();
         return 1;
     }

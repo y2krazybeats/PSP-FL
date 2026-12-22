@@ -68,7 +68,7 @@ static int build(App *a, Cell *c)
     Cell *r1 = &c[n];
     int L = s_layer;
     knob(&c[n++], Q_SRC, "SOURCE", q[quad_layer_off(L, QL_SRC)], 0, quad_src_count() - 1, 0);
-    snprintf(c[n - 1].val, 28, "%.9s", quad_src_name(q[quad_layer_off(L, QL_SRC)]));
+    snprintf(c[n - 1].val, 28, "%.10s", quad_src_name(q[quad_layer_off(L, QL_SRC)]));
     knob(&c[n++], Q_POS, "FRAME", q[quad_layer_off(L, QL_POS)], 0, 7, 0);
     snprintf(c[n - 1].val, 28, "%d", q[quad_layer_off(L, QL_POS)] + 1);
     knob(&c[n++], Q_OCT, "OCT", q[quad_layer_off(L, QL_OCT)] - 2, -2, 2, 1);

@@ -101,6 +101,7 @@ shot 14_chan_syrum
 tap down
 tap down
 tap down
+tap left
 tap x
 wait 5
 hold x 30
