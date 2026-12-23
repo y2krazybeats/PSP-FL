@@ -20,17 +20,21 @@
 #define OVH 10
 #define BY (OVY + OVH + 6)
 #define BH 17
-#define BW ((WW - 12) / 3)
+#define BG 10
+#define BW ((WW - 2 * BG) / 3) /* 3 equal buttons, flush with the waveform on both sides */
 #define NOTE_Y (BY + BH + 5)
 #define MAXZ 64
 
-static int s_ch = -1, s_zoom = 1, s_tillEnd = 1, s_even = 2, s_held;
+static int s_ch = -1, s_zoom = 1, s_tillEnd = 1, s_held;
 static uint32_t s_cur, s_view, s_playA, s_playB;
 static uint64_t s_playT;
 static int8_t s_lo[WW], s_hi[WW], s_olo[WW], s_ohi[WW];
 static uint32_t s_pkA = 1, s_pkB, s_pkLen;
 static int s_pkCh = -1;
-static const int k_even[] = { 4, 8, 16, 32, 64 };
+/* timed: slices on the song's beat grid. steps of a 16-step bar */
+static const int k_tsteps[] = { 16, 8, 4, 2, 1 };
+static const char *const k_tname[] = { "1 bar", "1/2", "1/4", "1/8", "1/16" };
+static int s_timed = 2, s_scrubT, s_timedOn;
 
 static uint32_t len_(void) { return audio_chop_len(s_ch); }
 static uint32_t span(void)
@@ -62,6 +66,7 @@ static int slice_at(const uint32_t *m, int n, uint32_t pos)
 
 static void store(App *a, const uint32_t *m, int n)
 {
+    s_timedOn = 0;
     Channel *c = &a->proj.ch[s_ch];
     app_lock();
     if (c->type != CH_SLICER) {
@@ -101,6 +106,7 @@ void chop_open(App *a)
     s_zoom = 1;
     s_playB = 0;
     s_pkCh = -1;
+    s_timedOn = 0;
     a->overlay = OV_CHOP;
     app_status(a, "Slyce-X chop: \x10 cuts at the cursor, \x0E hears it");
 }
@@ -186,6 +192,7 @@ static void uncut(App *a)
 
 static void auto_chop(App *a)
 {
+    s_timedOn = 0;
     hist_push(a);
     int got = audio_slicer_make(s_ch, 0);
     if (got < 2) got = audio_slicer_make(s_ch, 8);
@@ -195,15 +202,60 @@ static void auto_chop(App *a)
     app_status(a, b);
 }
 
-static void even(App *a)
+/* cut every 1 bar / 1/2 / 1/4 / 1/8 / 1/16 at the song's tempo, starting at the beginning */
+static void timed(App *a, int next)
 {
+    if (next && s_timedOn) s_timed = (s_timed + 1) % 5;
+    s_timedOn = 1;
+    uint32_t l = len_(), r = audio_chop_rate(s_ch), bpm = a->proj.bpm ? a->proj.bpm : 120;
+    uint64_t step = (uint64_t)r * 60 * (uint32_t)k_tsteps[s_timed] / 4 / bpm; /* frames per division */
+    if (!step) step = 1;
+    uint32_t m[DSFL_SLICES];
+    int n = 0;
+    m[n++] = 0;
+    for (uint64_t pos = step; pos < l && n < DSFL_SLICES; pos += step) m[n++] = (uint32_t)pos;
     hist_push(a);
-    s_even = (s_even + 1) % 5;
-    int got = audio_slicer_make(s_ch, k_even[s_even]);
-    chan_mark_custom(s_ch);
-    char b[48];
-    snprintf(b, sizeof(b), "%d even slices - R again for %d", got, k_even[(s_even + 1) % 5]);
+    store(a, m, n);
+    s_timedOn = 1;
+    char b[64];
+    snprintf(b, sizeof(b), "Every %s at %u BPM: %d slices%s - R for smaller", k_tname[s_timed], (unsigned)bpm, n, n >= DSFL_SLICES ? " (64 max)" : "");
     app_status(a, b);
+}
+
+/* nudge the cut at the start of the slice under the cursor; it can't pass its neighbours */
+static void move_cut(App *a, int64_t d)
+{
+    uint32_t m[DSFL_SLICES];
+    int n = marks(m), i = slice_at(m, n, s_cur);
+    if (i == 0) {
+        app_status(a, "Put the cursor in a slice after a cut to move that cut");
+        return;
+    }
+    uint32_t gap = audio_chop_rate(s_ch) / 100, lo = m[i - 1] + gap, hi = i + 1 < n ? m[i + 1] - gap : len_() - gap;
+    int64_t v = (int64_t)m[i] + d;
+    if (v < (int64_t)lo) v = lo;
+    if (v > (int64_t)hi) v = hi;
+    if ((uint32_t)v == m[i]) return;
+    m[i] = (uint32_t)v;
+    store(a, m, n);
+    s_cur = m[i];
+    s_scrubT = 1;
+    char b[48], t[16];
+    uint32_t r = audio_chop_rate(s_ch);
+    unsigned ms = r ? (unsigned)((uint64_t)m[i] * 1000 / r) : 0;
+    snprintf(t, sizeof(t), "%u.%03u", ms / 1000, ms % 1000);
+    snprintf(b, sizeof(b), "Cut %d moved to %s s", i, t);
+    app_status(a, b);
+}
+
+/* short burst at the cursor while it moves, like scrubbing in FL */
+static void scrub(void)
+{
+    uint32_t r = audio_chop_rate(s_ch);
+    audio_chop_play(s_ch, s_cur, s_cur + r * 7 / 100);
+    s_playA = s_cur;
+    s_playB = s_cur + r * 7 / 100;
+    s_playT = plat_us();
 }
 
 static void time_text(char *b, int n, uint32_t f)
@@ -229,11 +281,11 @@ void chop_draw(App *a, Surf *s)
     int n = marks(m), cs = slice_at(m, n, s_cur);
 
     /* info row: slice + key | zoom | time */
-    char b[48], k[8], t1[16], t2[16];
+    char b[96], k[8], t1[16], t2[16];
     int iy = KY + TITLE_H + 4;
     snprintf(b, sizeof(b), "Slice %02d / %02d   %s", cs + 1, n, key_name(DSFL_ROOT_KEY + cs, k));
     ui_text_box(s, F_SMALL, WX, iy, 150, 13, b, C_TEXT, AL_L);
-    snprintf(b, sizeof(b), "\x12+\x1E zoom  x%d", s_zoom);
+    snprintf(b, sizeof(b), "Zoom x%d", s_zoom);
     int zw = ui_tw(F_SMALL, b); /* badge + text measured together, so it centres on the whole thing */
     ui_text(s, F_SMALL, WX + (WW - zw) / 2, iy + 1, zw + 1, b, HEXC(0xAEB9C0));
     time_text(t1, sizeof(t1), s_cur);
@@ -305,17 +357,23 @@ void chop_draw(App *a, Surf *s)
 
     /* three shortcut buttons */
     static const char *const key[3] = { "\x12", "\x13", "\x1D" };
-    const char *lb[3] = { "Auto chop", "Even slices", s_tillEnd ? "Play till end: on" : "Play till end: off" };
+    char tb[24];
+    snprintf(tb, sizeof(tb), "Timed: %s", k_tname[s_timed]);
+    const char *lb[3] = { "Auto chop", tb, s_tillEnd ? "Play till end: on" : "Play till end: off" };
     for (int i = 0; i < 3; i++) {
-        int bx = WX + i * (BW + 6), on = i == 2 && s_tillEnd;
-        ui_btn(s, bx, BY, BW, BH, "", on, 0);
-        int gw = ui_tw(F_SMALL, key[i]);
-        ui_text(s, F_SMALL, bx + 5, BY + 2, gw + 1, key[i], C_TEXT);
-        ui_text_box(s, F_SMALL, bx + gw + 9, BY, BW - gw - 14, BH, lb[i], on ? HEXC(0x1E2427) : C_TEXT, AL_C);
+        int bx = i == 2 ? WX + WW - BW : WX + i * (BW + BG);
+        ui_btn(s, bx, BY, BW, BH, "", 0, 0);
+        /* key badge + label centred together as one group, so all three buttons balance the same way */
+        int gl, gr, ll, lr;
+        ui_ink(F_SMALL, key[i], &gl, &gr);
+        ui_ink(F_SMALL, lb[i], &ll, &lr);
+        int gw = gr - gl, lw = lr - ll, gx = bx + (BW - (gw + 5 + lw)) / 2;
+        ui_text(s, F_SMALL, gx - gl, BY + 2, gr + 1, key[i], C_TEXT);
+        ui_text(s, F_SMALL, gx + gw + 5 - ll, BY + 2, lr + 1, lb[i], i == 2 && s_tillEnd ? HEXC(0xFFC27A) : C_TEXT);
     }
 
     char k2[8];
-    if (n > 1) snprintf(b, sizeof(b), "%d slices - piano roll keys %s to %s", n, key_name(DSFL_ROOT_KEY, k), key_name(DSFL_ROOT_KEY + n - 1, k2));
+    if (n > 1) snprintf(b, sizeof(b), "%d slices on %s - %s      \x1E jump      \x13+\x1F move cut", n, key_name(DSFL_ROOT_KEY, k), key_name(DSFL_ROOT_KEY + n - 1, k2));
     else snprintf(b, sizeof(b), "No cuts yet - move the cursor and press \x10");
     ui_text_box(s, F_SMALL, WX, NOTE_Y, WW, 13, b, HEXC(0xAEB9C0), AL_C);
 }
@@ -353,7 +411,17 @@ void chop_input(App *a, In *in)
         return;
     }
     if (in->rTap) {
-        even(a);
+        timed(a, 1);
+        return;
+    }
+    if (in->R && !in->L && ((in->rep & (BT_LEFT | BT_RIGHT)) || in->stickX)) {
+        if (in->down & (BT_LEFT | BT_RIGHT)) hist_push(a);
+        s_held = (in->down & (BT_LEFT | BT_RIGHT)) ? 0 : s_held + 1;
+        int64_t step = (int64_t)px * (s_held > 24 ? 8 : s_held > 8 ? 2 : 1);
+        int64_t d = (in->rep & BT_RIGHT) ? step : (in->rep & BT_LEFT) ? -step : (int64_t)in->stickX * (int64_t)px;
+        move_cut(a, d);
+        keep_cursor_in_view();
+        if (s_scrubT) scrub(), s_scrubT = 0;
         return;
     }
     if (in->down & BT_START) {
@@ -362,6 +430,7 @@ void chop_input(App *a, In *in)
         return;
     }
     if (in->L || in->R) return;
+    uint32_t was = s_cur;
     if (in->rep & (BT_LEFT | BT_RIGHT)) {
         s_held = (in->down & (BT_LEFT | BT_RIGHT)) ? 0 : s_held + 1;
         uint32_t step = px * (s_held > 24 ? 16 : s_held > 8 ? 4 : 1);
@@ -379,6 +448,7 @@ void chop_input(App *a, In *in)
         else s_cur = s_cur > m[i] ? m[i] : i > 0 ? m[i - 1] : 0;
         play_from(s_cur);
     }
+    if (s_cur != was && !(in->rep & (BT_UP | BT_DOWN))) scrub();
     if (in->down & BT_TRI) cut(a, s_cur);
     if (in->down & BT_CRO) play_from(s_cur);
     keep_cursor_in_view();
@@ -389,9 +459,10 @@ int chop_touch(App *a, In *in)
     if (!(in->tDown || in->tHeld)) return 0;
     int tx = in->tx, ty = in->ty;
     if (in->tDown && ty >= BY && ty < BY + BH && tx >= WX && tx < WX + WW) {
-        int i = (tx - WX) / (BW + 6);
+        int i = (tx - WX) / (BW + BG);
+        if (i > 2) i = 2;
         if (i == 0) auto_chop(a);
-        else if (i == 1) even(a);
+        else if (i == 1) timed(a, 1);
         else s_tillEnd ^= 1;
         return 1;
     }
@@ -402,9 +473,29 @@ int chop_touch(App *a, In *in)
         return 1;
     }
     if (ty < WY || ty >= WY + WH || tx < WX || tx >= WX + WW) return in->tDown;
-    s_cur = s_view + (uint32_t)((uint64_t)(tx - WX) * sp / WW);
-    if (s_cur >= l) s_cur = l - 1;
+    static int grab = -1;
+    uint32_t at = s_view + (uint32_t)((uint64_t)(tx - WX) * sp / WW);
+    if (at >= l) at = l - 1;
+    uint32_t m[DSFL_SLICES];
+    int n = marks(m);
+    if (in->tDown) {
+        grab = -1;
+        for (int i = 1; i < n; i++) /* touching a cut line grabs it */
+            if (m[i] >= s_view && m[i] < s_view + sp) {
+                int x = WX + col_of(m[i], s_view, sp);
+                if (tx >= x - 4 && tx <= x + 4) grab = i;
+            }
+        if (grab > 0) hist_push(a);
+    }
+    if (grab > 0 && in->tHeld) {
+        s_cur = m[grab];
+        move_cut(a, (int64_t)at - (int64_t)m[grab]);
+        if (s_scrubT) scrub(), s_scrubT = 0;
+        return 1;
+    }
+    s_cur = at;
     if (in->tDown && in->tDouble) cut(a, s_cur);
     else if (in->tDown) play_from(s_cur);
+    else if (in->tHeld && in->tMoved) scrub();
     return 1;
 }

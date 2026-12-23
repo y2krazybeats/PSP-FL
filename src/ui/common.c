@@ -388,6 +388,16 @@ static void ink(const FFont *f, const char *t, int *l, int *r)
     }
 }
 
+/* the pixels a string really covers: first column l and one past the last r */
+void ui_ink(const FFont *f, const char *t, int *l, int *r)
+{
+    if (!t[0]) {
+        *l = *r = 0;
+        return;
+    }
+    ink(f, t, l, r);
+}
+
 void ui_text_c(Surf *s, const FFont *f, int x, int w, int y, const char *t, Col c)
 {
     if (!t[0]) return;
