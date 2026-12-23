@@ -82,7 +82,7 @@ SELECT > How to use PSP-FL has a page of buttons for every window.
 
 | Instrument | What it does |
 |---|---|
-| Sampler | Plays any WAV or OGG. One-shots, or Slyce-X (auto by hits, or 4 / 8 / 16 / 32 even slices) that puts a loop's slices across the keys. Reverse flips it. |
+| Sampler | Plays any WAV, MP3 or OGG. One-shots, or Slyce-X (auto by hits, or 4 / 8 / 16 / 32 even slices) that puts a loop's slices across the keys. Reverse flips it. |
 | Citrus | Two oscillators, a filter and an envelope, with presets for leads, pads, keys, plucks and basses. |
 | Wave Draw | Draw one cycle of a waveform and play it. |
 | General MIDI | All 128 General MIDI sounds (from TimGM6mb). Comes in the zip. |
@@ -127,7 +127,7 @@ USB mode needs PRO or ARK custom firmware. If it doesn't start, quit PSP-FL and 
 Settings > USB Connection instead, same folders.
 
 PSP-FL opens just about any WAV: 8 to 32-bit, float, ADPCM, and FL Studio's own stock and legacy
-sounds (those are Ogg Vorbis inside a WAV). OGG files work too. Convert MP3s to WAV on your PC first.
+sounds (those are Ogg Vorbis inside a WAV). OGG and MP3 files work too.
 16-bit WAVs load fastest.
 
 Kits work the same as on DS-FL: drop a kit folder into `kits/` as you downloaded it, and PSP-FL finds

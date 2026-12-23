@@ -61,5 +61,6 @@ extra ones.
 | WAV with IMA or Microsoft ADPCM, A-law or u-law | Yes |
 | FL Studio's own WAVs (stock and legacy packs, which are Ogg Vorbis inside) | Yes |
 | OGG (Ogg Vorbis) | Yes |
+| MP3 (also MP3 saved as .wav) | Yes (from v1.2). Encoder silence at the start is trimmed, so hits land on time |
 | MIDI (`.mid`) | Yes, with SELECT > Import MIDI |
-| MP3 (also MP3 saved as .wav), M4A, FLAC | No: convert to WAV on your computer first |
+| M4A, FLAC | No: convert to WAV on your computer first |

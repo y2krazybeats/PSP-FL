@@ -276,7 +276,7 @@ int act_load_kit(App *a, const char *dir)
     struct dirent *e;
     while ((e = readdir(d)) && n < 40) {
         const char *dot = strrchr(e->d_name, '.');
-        if (e->d_name[0] == '.' || !dot || (strcasecmp(dot, ".wav") && strcasecmp(dot, ".ogg"))) continue;
+        if (e->d_name[0] == '.' || !dot || (strcasecmp(dot, ".wav") && strcasecmp(dot, ".ogg") && strcasecmp(dot, ".mp3"))) continue;
         snprintf(names[n++], 64, "%s", e->d_name);
     }
     closedir(d);

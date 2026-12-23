@@ -1,11 +1,12 @@
 #include "wav.h"
 #include "adpcm.h"
 #include "vorbis.h"
+#include "mp3.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { K_PCM = 0, K_FLOAT, K_ALAW, K_ULAW, K_IMA, K_MSADPCM, K_VORBIS };
+enum { K_PCM = 0, K_FLOAT, K_ALAW, K_ULAW, K_IMA, K_MSADPCM, K_VORBIS, K_MP3 };
 
 typedef struct {
     uint16_t format;
@@ -100,6 +101,26 @@ static WavResult find_ogg(FILE *f, WavInfo *wi)
     return WAV_ERR_FORMAT;
 }
 
+/* MP3 data (a .mp3 file, or MP3 stored inside a WAV). */
+static WavResult find_mp3(FILE *f, WavInfo *wi)
+{
+    if (wi->dataSize > OGG_MAX) return WAV_ERR_TOO_BIG;
+    uint8_t *o = read_range(f, wi->dataOffset, wi->dataSize);
+    if (!o) return WAV_ERR_NOMEM;
+    int ch = 0;
+    uint32_t rate = 0, fr = 0;
+    int ok = mp3_info_mem(o, wi->dataSize, &ch, &rate, &fr);
+    free(o);
+    if (!ok) return WAV_ERR_FORMAT;
+    wi->kind = K_MP3;
+    wi->channels = (uint16_t)ch;
+    wi->rate = rate;
+    wi->decim = 1;
+    while (wi->rate / wi->decim > 48000) wi->decim *= 2;
+    wi->vFrames = fr / wi->decim;
+    return wi->vFrames ? WAV_OK : WAV_ERR_EMPTY;
+}
+
 static WavResult parse_header(FILE *f, WavInfo *wi)
 {
     uint8_t b[64];
@@ -112,6 +133,11 @@ static WavResult parse_header(FILE *f, WavInfo *wi)
     s_headLen = (long)fread(s_head, 1, fileSize < (long)sizeof(s_head) ? (size_t)fileSize : sizeof(s_head), f);
 
     if (!rd_at(f, 0, b, 12)) return WAV_ERR_NOT_WAV;
+    if (mp3_looks_like(b, 12)) {
+        wi->dataOffset = 0;
+        wi->dataSize = (uint32_t)fileSize;
+        return find_mp3(f, wi);
+    }
     if (!memcmp(b, "OggS", 4)) {
         wi->dataOffset = 0;
         wi->dataSize = (uint32_t)fileSize;
@@ -172,7 +198,10 @@ static WavResult parse_header(FILE *f, WavInfo *wi)
     }
 
     if (!haveFmt || wi->dataOffset == 0) return WAV_ERR_NOT_WAV;
-    if (wi->format == 0x55 || wi->format == 0x50) return WAV_ERR_MP3;
+    if (wi->format == 0x55 || wi->format == 0x50) {
+        WavResult m = find_mp3(f, wi);
+        return m == WAV_ERR_FORMAT ? WAV_ERR_MP3 : m;
+    }
     if (is_vorbis_tag(wi->format)) return find_ogg(f, wi);
     if (wi->channels < 1 || wi->channels > 8) return WAV_ERR_FORMAT;
     if (wi->rate < 4000 || wi->rate > 192000) return WAV_ERR_FORMAT;
@@ -223,7 +252,7 @@ static WavResult parse_header(FILE *f, WavInfo *wi)
 
 static uint32_t out_frames(const WavInfo *wi)
 {
-    if (wi->kind == K_VORBIS) return wi->vFrames;
+    if (wi->kind == K_VORBIS || wi->kind == K_MP3) return wi->vFrames;
     if (wi->kind == K_IMA || wi->kind == K_MSADPCM) {
         uint32_t hdr = (wi->kind == K_IMA ? 4u : 7u) * wi->channels, extra = wi->kind == K_IMA ? 1 : 2;
         uint32_t full = wi->dataSize / wi->blockAlign, rest = wi->dataSize % wi->blockAlign;
@@ -430,10 +459,10 @@ WavResult wav_load(const char *path, uint32_t maxBytes, WavSample *out)
         fclose(f);
         return WAV_ERR_READ;
     }
-    if (wi.kind == K_VORBIS) {
+    if (wi.kind == K_VORBIS || wi.kind == K_MP3) {
         uint8_t *o = read_range(f, wi.dataOffset, wi.dataSize);
         fclose(f);
-        uint32_t w = o ? vorbis_decode_mono(o, wi.dataSize, dst, frames, wi.decim) : 0;
+        uint32_t w = !o ? 0 : wi.kind == K_MP3 ? mp3_decode_mono(o, wi.dataSize, dst, frames, wi.decim) : vorbis_decode_mono(o, wi.dataSize, dst, frames, wi.decim);
         free(o);
         if (!w) {
             free(dst);

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.0 (in progress)
+
+**Sounds**
+- MP3 files load now: .mp3, and MP3 saved inside a .wav. Mono, stereo, 22-48 kHz, any bitrate. The
+  silence encoders add at the start is trimmed, so MP3 drum hits land on the beat and loops have no
+  gap. MP3s show up in the Browser and in "load folder as a kit". Decoder: minimp3 (public domain).
+
 ## v1.1.0
 
 Everything here came from what people asked for after v1.0.

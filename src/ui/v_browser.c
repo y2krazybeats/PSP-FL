@@ -47,7 +47,7 @@ static int s_nopen;
 static int is_wav(const char *n)
 {
     const char *d = strrchr(n, '.');
-    return d && (!strcasecmp(d, ".wav") || !strcasecmp(d, ".ogg"));
+    return d && (!strcasecmp(d, ".wav") || !strcasecmp(d, ".ogg") || !strcasecmp(d, ".mp3"));
 }
 
 static int dir_open(const char *path)
