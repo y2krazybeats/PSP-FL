@@ -59,6 +59,30 @@ Everything here came from what people asked for after v1.0.
   pages with a big wave screen and a mini layer mixer. Gold marks show which layers are on.
 - Both work with touch on Vita: tap a tab or button, drag a knob up or down.
 
+**Gross Beef on any insert**
+- Gross Beef works on mixer inserts now, not just the master: pick an insert and press L + △.
+  Up to 4 inserts at once (each uses about half a MB, so it stays light on PSP). An orange bar
+  under the strip shows it's on. The master keeps its playlist lane.
+
+**More presets**
+- Syrum: 87 presets (45 new), sorted by type like a big wavetable synth's factory bank: leads,
+  bells, keys, plucks, chords, synths, pads, vox, brass, bass (including three 808s), arps, seqs
+  and FX.
+- Quadrosphere: 55 presets (31 new), sorted into 13 categories: Pads + Strings, Synth Long,
+  Synth Poly, Synth Short, Synth Bass, Keyboards, Bells + Vibes, Organs, Human Voices, Textures,
+  String Machines, Retro Land and Hits + Bits. Old songs keep their Quadrosphere sounds.
+- Presets are built from code, so they add almost nothing to memory.
+
+**Quadrosphere layout**
+- Three columns like a power synth: controls on the left, the patch screen in the middle (NOTES
+  or LAYERS view), controls on the right. MAIN has mode, motion, lofi, level, mute and solo; each
+  layer page has source, octave, semi, frame, level, detune and decay plus a layer mix view.
+
+**Updating is safe**
+- Tested: 62 songs saved by v1.0 open in v1.1 and save back with nothing lost. Updating never
+  touches your songs, samples, exports, settings or your own kits. There's a small update zip
+  with just EBOOT.PBP.
+
 **New names**
 - Gross Beat is now Gross Beef, the slicer is Slyce-X and the Synth is Citrus (Syrum and
   Quadrosphere keep their names). Songs open the same as before.

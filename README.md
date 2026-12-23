@@ -74,8 +74,8 @@ SELECT > How to use PSP-FL has a page of buttons for every window.
 | Citrus | Two oscillators, a filter and an envelope, with presets for leads, pads, keys, plucks and basses. |
 | Wave Draw | Draw one cycle of a waveform and play it. |
 | General MIDI | All 128 General MIDI sounds (from TimGM6mb). Comes in the zip. |
-| Syrum | A wavetable synth with its own editor and 42 presets. Load your own Serum wavetables into it. |
-| Quadrosphere | Four stacked layers (waves, wavetables, choir, organ, bell, tine, air) for big pads, keys, bells, plucks and lofi sounds, with motion, lofi, noise and brightness. 24 presets. |
+| Syrum | A wavetable synth with its own full-screen editor (OSC, MOD, FX, VOICE) and 87 presets sorted by type. Load your own Serum wavetables into it. |
+| Quadrosphere | Four stacked layers (waves, wavetables, choir, organ, bell, tine, air) for big pads, keys, bells, plucks and lofi sounds, with motion, lofi, noise and brightness. 55 presets in 13 categories. |
 
 ## The windows
 
@@ -99,7 +99,7 @@ SELECT > How to use PSP-FL has a page of buttons for every window.
   shorter or longer, and L + stick zooms. △ on a WAV in the Browser drops it in as an audio clip.
 - **Mixer:** 16 inserts and a master (8 on screen, ←→ scrolls). Each insert has EQ, delay and reverb sends and ducking; the master
   has a soft clipper, delay and reverb.
-- **Gross Beef** on the master (our take on FL's Gross Beat): TIME and VOLUME slots, a 1-bar
+- **Gross Beef** on the master or on up to 4 mixer inserts (L + △ on an insert) - our take on FL's Gross Beat: TIME and VOLUME slots, a 1-bar
   envelope you can edit, MIX and SMOOTH. Half-speed slots: 1/2 Speed (a bar), 1/2 Spd 2 Bt and
   1/2 Spd 1 Bt (restart every 2 beats or every beat), plus 3/4 Speed and 1/4 Speed.
   In the playlist, L + △ puts a TIME slot on just one bar.

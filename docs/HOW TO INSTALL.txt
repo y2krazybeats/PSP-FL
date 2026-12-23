@@ -16,9 +16,18 @@ Install
      PSP-FL ends up in PSP/GAME/PSPFL.
   4. On the PSP: Game > Memory Stick > PSP-FL.
 
-Updating
-  Copy the new "PSP" folder over the old one. Your songs, samples
-  and kits don't get touched.
+Updating (keeps everything you made)
+  Easiest: use the small "update" zip. It only has EBOOT.PBP, so it
+  can't overwrite anything else. Copy it to PSP/GAME/PSPFL and replace
+  the old EBOOT.PBP.
+  Using the full zip instead also works: copy its "PSP" folder over the
+  old one and choose merge / replace when asked. It only contains the
+  app and the stock sounds, so your songs, exports, samples, settings
+  and your own kits stay put. Only change: if you edited a file inside
+  one of the stock Y2KRAZY kits, that one file goes back to stock.
+  Never delete the old PSPFL folder first - that's where your songs are.
+  PS Vita: install the new .vpk over the old one in VitaShell. Your
+  stuff lives in ux0:data/PSPFL and isn't touched.
 
 Adding your sounds
   In PSP-FL press SELECT > "USB: add sounds" and plug the PSP into your PC.
