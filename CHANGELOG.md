@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.3.0 (in progress)
+
+**Jam online**
+- Make a beat together over the internet, up to 4 people in different places. PSP and Vita can be in the same jam.
+- Menu > Jam online: start a jam and send the 5-letter code, or type a friend's code to join.
+- Everyone edits the same song at the same time: steps, notes, channels, mixer, playlist, automation,
+  Gross Beef, Syrum, tempo. The light at the end of a channel shows where your friends are.
+- Friends don't need your sounds: samples they don't have are sent over (up to 8 MB each) into
+  `samples/Jam`. Your own kits, samples and songs are never touched.
+- Play for everyone starts the beat on every PSP at the same moment. Pressing play yourself is just for you,
+  and solo is too.
+- If the connection drops you keep working; it reconnects by itself and your edits go in.
+- Undo only takes back your own changes.
+- Joining opens your friend's song. Yours is kept as `projects/_beforejam`.
+- Needs a jam server (`server/`, one small program), with its address in Menu > Jam online.
+
 ## v1.2.0 (in progress)
 
 **Slyce-X: chop by hand**

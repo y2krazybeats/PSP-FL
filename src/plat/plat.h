@@ -53,4 +53,6 @@ int plat_net_start(int profile);
 int plat_net_state(char *ip, int n);
 void plat_net_stop(void);
 int plat_net_port(void);
+/* Server name to "1.2.3.4". Can take a few seconds. 0 = not found. */
+int plat_net_resolve(const char *host, char *ip, int n);
 #endif

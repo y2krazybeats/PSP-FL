@@ -169,6 +169,7 @@ static int s_usbErr;
 
 void usb_open(App *a)
 {
+    if (jam_blocks(a, "Can't use USB now")) return;
     if (a->tr.playing) act_play_toggle(a);
     settings_save();
     browser_usb_begin();

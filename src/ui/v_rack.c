@@ -121,7 +121,9 @@ void rack_draw(App *a, Surf *s)
         if (s_glow[ch]) gfx_blend(s, NAME_X + 1, y + 2, NAME_W - 2, RK_RH - 4, HEXC(0xFFFFFF), s_glow[ch]);
         ui_text_box(s, F_SMALL, NAME_X + 5, y + 1, NAME_W - 9, RK_RH - 2, ui_fit(F_SMALL, c->name, NAME_W - 9), audible ? C_TEXT : HEXC(0x9AA6AD), AL_L);
         if (curName) ui_focus(s, NAME_X - 2, y - 1, NAME_W + 4, RK_RH + 2);
-        if (ch == a->sel) gfx_round(s, SELBAR_X, y + 2, 5, RK_RH - 4, C_SEL_GREEN);
+        Col fc;
+        if (jam_friend_on(ch, &fc)) gfx_round(s, SELBAR_X, y + 2, 5, RK_RH - 4, fc);
+        else if (ch == a->sel) gfx_round(s, SELBAR_X, y + 2, 5, RK_RH - 4, C_SEL_GREEN);
         else gfx_round(s, SELBAR_X, y + 2, 5, RK_RH - 4, HEXC(0x2E3539));
 
         if (p->notesIn[p->curPat][ch]) {

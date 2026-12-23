@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <dirent.h>
+#include <netdb.h>
 #include <sys/stat.h>
 #include "plat.h"
 
@@ -318,3 +319,12 @@ void plat_net_stop(void)
 }
 
 int plat_net_port(void) { return 8080; }
+
+int plat_net_resolve(const char *host, char *ip, int n)
+{
+    struct hostent *h = gethostbyname(host);
+    if (!h || !h->h_addr_list[0]) return 0;
+    const uint8_t *b = (const uint8_t *)h->h_addr_list[0];
+    snprintf(ip, n, "%d.%d.%d.%d", b[0], b[1], b[2], b[3]);
+    return 1;
+}

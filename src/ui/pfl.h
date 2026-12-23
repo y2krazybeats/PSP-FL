@@ -7,7 +7,7 @@
 #include "theme.h"
 #include "plat.h"
 
-#define PFL_VERSION "1.1"
+#define PFL_VERSION "1.3"
 
 typedef enum { SC_BROWSER = 0, SC_RACK, SC_ROLL, SC_PLAYLIST, SC_MIXER, SC_COUNT } Screen;
 
@@ -20,7 +20,7 @@ typedef struct {
     int tDown, tUp, tHeld, tx, ty, tsx, tsy, tMoved, tDouble;
 } In;
 
-enum { OV_NONE = 0, OV_CHAN, OV_MENU, OV_FILES, OV_KB, OV_SYRUM, OV_HELP, OV_CHORD, OV_GB, OV_SETTINGS, OV_THEME, OV_PATMENU, OV_COLOUR, OV_USB, OV_AUTOTGT, OV_AUTO, OV_CONFIRM, OV_SAVEAS, OV_QUAD, OV_SHARE, OV_CHOP };
+enum { OV_NONE = 0, OV_CHAN, OV_MENU, OV_FILES, OV_KB, OV_SYRUM, OV_HELP, OV_CHORD, OV_GB, OV_SETTINGS, OV_THEME, OV_PATMENU, OV_COLOUR, OV_USB, OV_AUTOTGT, OV_AUTO, OV_CONFIRM, OV_SAVEAS, OV_QUAD, OV_SHARE, OV_CHOP, OV_JAM };
 enum { P_NEW = 0, P_OPEN, P_MIDI, P_OPENFILE };
 enum { COL_CHANNEL = 0, COL_PATTERN, COL_TRACK };
 
@@ -111,6 +111,19 @@ void act_new_from(App *a, int which, const char *tmpl);
 void act_save_template(App *a, const char *name);
 void act_collect(App *a, const char *name);
 void autosave_tick(App *a);
+int save_copy(App *a, const char *name);
+void jam_open(App *a);
+void jam_draw(App *a, Surf *s);
+void jam_input(App *a, In *in);
+int jam_touch(App *a, In *in);
+void jam_typed(App *a, int what, const char *text);
+void jam_ui_tick(App *a);
+int jam_on(void);
+/* 1 (and a message) when something can't be done during a jam */
+int jam_blocks(App *a, const char *what);
+int jam_friend_on(int ch, Col *c);
+void hist_remote(int key, const uint8_t *d, uint32_t n, const char *local);
+void hist_moved(int from, int to);
 void share_open(App *a);
 void share_tick(App *a);
 void share_draw(App *a, Surf *s);
@@ -246,7 +259,7 @@ int chord_count(void);
 int chord_notes(int i, int8_t *iv);
 const char *chord_name(int i);
 
-enum { KB_PROJECT = 0, KB_CHANNEL, KB_PATTERN, KB_TRACK, KB_TEMPLATE, KB_COLLECT };
+enum { KB_PROJECT = 0, KB_CHANNEL, KB_PATTERN, KB_TRACK, KB_TEMPLATE, KB_COLLECT, KB_JAMCODE, KB_JAMNAME, KB_JAMSERVER };
 
 typedef struct { uint32_t handleUs, drawUs, presentUs; int fps10, audioPct, valid; } UiPerf;
 const UiPerf *ui_perf(void);

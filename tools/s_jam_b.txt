@@ -1,0 +1,53 @@
+# Jam online, friend side
+wait 10
+tap select
+wait 4
+tap down
+wait 1
+tap down
+wait 1
+tap down
+wait 1
+tap down
+wait 1
+tap down
+wait 1
+tap down
+wait 1
+tap down
+wait 1
+tap down
+wait 1
+tap down
+wait 1
+
+tap x
+wait 5
+tap down
+wait 2
+shot b01_join
+tap x
+wait 5
+shot b02_code
+tap start
+wait 5
+shot b03_joining
+wait 150
+shot b04_in_room
+tap o
+wait 30
+tap right
+wait 2
+tap x
+wait 3
+tap right
+tap right
+tap x
+wait 60
+shot b05_my_edit
+wait 1300
+shot b06_later
+hold l 4
+wait 5
+shot b07
+quit

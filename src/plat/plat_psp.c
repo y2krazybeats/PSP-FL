@@ -15,6 +15,10 @@
 #include <pspnet.h>
 #include <pspnet_inet.h>
 #include <pspnet_apctl.h>
+#include <pspnet_resolver.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 #include <pspsdk.h>
 #include "plat.h"
 
@@ -603,3 +607,22 @@ void plat_net_stop(void)
 }
 
 int plat_net_port(void) { return 80; }
+
+int plat_net_resolve(const char *host, char *ip, int n)
+{
+    if (inet_addr(host) != 0xFFFFFFFFu) {
+        snprintf(ip, n, "%s", host);
+        return 1;
+    }
+    static char buf[1024];
+    struct in_addr a;
+    int id = -1, ok = 0;
+    if (sceNetResolverCreate(&id, buf, sizeof(buf)) < 0) return 0;
+    if (sceNetResolverStartNtoA(id, host, &a, 2, 3) >= 0) {
+        const uint8_t *b = (const uint8_t *)&a;
+        snprintf(ip, n, "%d.%d.%d.%d", b[0], b[1], b[2], b[3]);
+        ok = 1;
+    }
+    sceNetResolverDelete(id);
+    return ok;
+}

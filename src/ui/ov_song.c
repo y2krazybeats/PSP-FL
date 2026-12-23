@@ -25,7 +25,7 @@ static void safe_name(const char *src, char *out, int n)
     if (!j) snprintf(out, n, "beat");
 }
 
-static int save_copy(App *a, const char *name)
+int save_copy(App *a, const char *name)
 {
     if (!storage_ok()) return 0;
     char path[DSFL_PATH_MAX + 32];
@@ -48,6 +48,7 @@ static void run_pending(App *a)
 
 void song_guard(App *a, int what, const char *file)
 {
+    if (jam_blocks(a, "Can't switch songs")) return;
     s_pend = what;
     snprintf(s_pendFile, sizeof(s_pendFile), "%s", file ? file : "");
     if (!a->dirty) {
@@ -321,6 +322,7 @@ static void share_connect(App *a)
 
 void share_open(App *a)
 {
+    if (jam_blocks(a, "Wi-Fi is busy")) return;
     if (a->tr.playing) act_play_toggle(a);
     a->overlay = OV_SHARE;
     s_shNProf = plat_net_profiles(s_shNames, 8);

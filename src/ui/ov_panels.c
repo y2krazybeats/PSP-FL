@@ -10,14 +10,14 @@
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-enum { M_NEW, M_OPEN, M_SAVE, M_SAVEAS, M_SEP1, M_EXPSONG, M_EXPPAT, M_MIDI, M_USB, M_SHARE, M_SEP2, M_BPM, M_SWING, M_METRO, M_GB, M_SEP3, M_SETTINGS, M_THEME, M_HELP, M_QUIT, M_N };
+enum { M_NEW, M_OPEN, M_SAVE, M_SAVEAS, M_SEP1, M_EXPSONG, M_EXPPAT, M_MIDI, M_USB, M_SHARE, M_JAM, M_SEP2, M_BPM, M_SWING, M_METRO, M_GB, M_SEP3, M_SETTINGS, M_THEME, M_HELP, M_QUIT, M_N };
 static const char *k_menu[M_N] = { "New song...", "Open song...", "Save", "Save as...", "", "Export song as WAV", "Export pattern as WAV",
-    "Import MIDI...", "USB: add sounds...", "Share to phone...", "", "Tempo", "Swing", "Metronome", "Gross Beef...", "", "Settings...", "Theme...", "How to use PSP-FL", "Quit" };
+    "Import MIDI...", "USB: add sounds...", "Share to phone...", "Jam online...", "", "Tempo", "Swing", "Metronome", "Gross Beef...", "", "Settings...", "Theme...", "How to use PSP-FL", "Quit" };
 #define MN_X 2
 #define MN_Y (TB_H - 1)
 #define MN_W 190
 #define MN_RH 12
-#define MN_SEP 6
+#define MN_SEP 4
 
 static int item_y(int i)
 {
@@ -49,6 +49,7 @@ void menu_draw(App *a, Surf *s)
         if (i == M_SWING) snprintf(v, sizeof(v), cur ? "< %d%% >" : "%d%%", a->proj.swing);
         if (i == M_METRO) snprintf(v, sizeof(v), "%s", a->proj.metro ? "on" : "off");
         if (i == M_GB) snprintf(v, sizeof(v), "%s", a->proj.gb.on ? "on" : gb_lane_active(&a->proj.gb) ? "some bars" : "off");
+        if (i == M_JAM && jam_on()) snprintf(v, sizeof(v), "on");
         if (i == M_SAVE && a->dirty) snprintf(v, sizeof(v), "unsaved");
         ui_text_box(s, F_SMALL, MN_X + 124, y, MN_W - 132, MN_RH, v, i == M_SAVE ? C_ACCENT : C_TEXT, AL_R);
     }
@@ -85,6 +86,7 @@ void menu_input(App *a, In *in)
     case M_THEME: theme_open(a); break;
     case M_USB: usb_open(a); break;
     case M_SHARE: share_open(a); break;
+    case M_JAM: jam_open(a); break;
     case M_HELP: a->overlay = OV_HELP; a->ovSel = 0; break;
     case M_QUIT:
         if (a->dirty) act_save(a, 0);
@@ -111,7 +113,7 @@ void kb_open(App *a, int target, const char *init)
 
 void kb_draw(App *a, Surf *s)
 {
-    static const char *t[] = { "Song name", "Channel name", "Pattern name", "Track name", "Template name", "Song folder name" };
+    static const char *t[] = { "Song name", "Channel name", "Pattern name", "Track name", "Template name", "Song folder name", "Room code", "Your name", "Jam server address" };
     ui_dialog(s, KB_X, KB_Y, KB_W, KB_H, t[a->kbTarget]);
     int y = KB_Y + TITLE_H + 6;
     gfx_fill(s, KB_X + 8, y, KB_W - 16, 18, C_LCD);
@@ -126,7 +128,7 @@ void kb_draw(App *a, Surf *s)
         }
 }
 
-static int max_len(int t) { return t == KB_PROJECT || t == KB_TRACK || t == KB_TEMPLATE || t == KB_COLLECT ? 15 : DSFL_LONG_NAME - 1; }
+static int max_len(int t) { return t == KB_JAMCODE ? 5 : t == KB_JAMNAME ? 12 : t == KB_PROJECT || t == KB_TRACK || t == KB_TEMPLATE || t == KB_COLLECT ? 15 : DSFL_LONG_NAME - 1; }
 
 void kb_input(App *a, In *in)
 {
@@ -137,7 +139,7 @@ void kb_input(App *a, In *in)
     int ml = max_len(a->kbTarget);
     if ((in->rep & BT_CRO) && a->kbLen < ml) {
         char ch = k_kb[a->kbRow][a->kbCol];
-        if (ch >= 'A' && ch <= 'Z' && a->kbLen > 0 && a->kbBuf[a->kbLen - 1] != ' ') ch = (char)(ch + 32);
+        if (ch >= 'A' && ch <= 'Z' && a->kbTarget != KB_JAMCODE && a->kbLen > 0 && a->kbBuf[a->kbLen - 1] != ' ') ch = (char)(ch + 32);
         a->kbBuf[a->kbLen++] = ch;
         a->kbBuf[a->kbLen] = 0;
     }
@@ -146,7 +148,11 @@ void kb_input(App *a, In *in)
         a->kbBuf[a->kbLen] = 0;
     }
     if ((in->rep & BT_SQU) && a->kbLen > 0) a->kbBuf[--a->kbLen] = 0;
-    if (in->down & BT_CIR) a->overlay = OV_NONE;
+    if (in->down & BT_CIR) a->overlay = a->kbTarget >= KB_JAMCODE ? OV_JAM : OV_NONE;
+    if ((in->down & BT_START) && a->kbTarget >= KB_JAMCODE) {
+        jam_typed(a, a->kbTarget, a->kbBuf);
+        return;
+    }
     if ((in->down & BT_START) && (a->kbTarget == KB_TEMPLATE || a->kbTarget == KB_COLLECT)) {
         a->overlay = OV_NONE;
         if (!a->kbLen) {
@@ -427,7 +433,7 @@ static const HelpPage k_help[] = {
         { { "\x1C", "Save, Save as, Open, New, export WAV" }, { "\x1C", "USB: add sounds from a PC (no quitting)" },
           { "\x1C", "Settings: buffer, CPU, knobs, stick" }, { "\x1C", "Theme: Classic, Dark, Candy, Game Boy, yours" },
           { "", "Hold L + R at start: default settings" },
-          { "\x1C", "Save as: new name, template, or a folder" }, { "\x1C", "Share to phone: Wi-Fi page + QR code" },
+          { "\x1C", "Save as: new name, template, or a folder" }, { "\x1C", "Share to phone,  Jam online with friends" },
           { "", "Lost work? Open _autosave or _lastsong" },
           { "", "Crash? Send PSP/GAME/PSPFL/boot_log.txt" } } },
 };

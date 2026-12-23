@@ -14,6 +14,7 @@
 #include "wav.h"
 #include "mixer.h"
 #include "../syrum/synth.h"
+#include "jam.h"
 
 void app_status(App *a, const char *msg)
 {
@@ -37,6 +38,32 @@ void hist_push(App *a)
     s_hRedo = 0;
     a->dirty = 1;
     a->edits++;
+}
+
+/* A friend's change goes into every undo step too, so undo only ever takes back your own work. */
+void hist_remote(int key, const uint8_t *d, uint32_t n, const char *local)
+{
+    if (key < 0) {
+        s_hCount = s_hRedo = 0;
+        return;
+    }
+    if (!s_hist[0] || !s_hist[HIST - 1] || !(s_hCount + s_hRedo)) return;
+    for (int i = 0; i < HIST; i++) {
+        Project *p = s_hist[i];
+        if (!d) {
+            if (local) snprintf(p->ch[key - JK_CHAN].samplePath, DSFL_PATH_MAX, "%s", local);
+            continue;
+        }
+        if (key >= JK_CHAN && key < JK_PATM && p->numChannels <= key - JK_CHAN) p->numChannels = (uint8_t)(key - JK_CHAN + 1);
+        jam_key_set(p, key, d, n, local);
+    }
+}
+
+void hist_moved(int from, int to)
+{
+    if (!s_hist[0] || !s_hist[HIST - 1] || !(s_hCount + s_hRedo)) return;
+    for (int i = 0; i < HIST; i++)
+        if (s_hist[i]->numChannels > from) jam_channel_move(s_hist[i], from, to);
 }
 
 void hist_undo(App *a, int redo)
@@ -64,6 +91,8 @@ void hist_undo(App *a, int redo)
         s_hCount--;
         s_hRedo++;
     }
+    if (jam_on())
+        for (int c = tmp.numChannels; c < a->proj.numChannels; c++) tmp.ch[c] = a->proj.ch[c], tmp.numChannels = (uint8_t)(c + 1);
     int typesChanged = 0;
     for (int c = 0; c < DSFL_CHANNELS; c++)
         if (tmp.ch[c].type != a->proj.ch[c].type || strcmp(tmp.ch[c].samplePath, a->proj.ch[c].samplePath) ||
@@ -562,6 +591,11 @@ void act_channel_delete(App *a, int ch)
         app_status(a, "Can't delete the last channel");
         return;
     }
+    if (jam_on()) {
+        act_channel_clear(a, ch);
+        app_status(a, "In a jam channels stay - cleared this pattern instead");
+        return;
+    }
     hist_push(a);
     audio_stop();
     app_lock();
@@ -585,11 +619,31 @@ void act_channel_dup(App *a, int ch)
         return;
     }
     hist_push(a);
-    audio_stop();
+    if (!jam_on()) audio_stop();
     app_lock();
-    int d = engine_channel_dup(p, ch);
+    int d;
+    if (jam_on()) {
+        /* at the end of the rack, so nobody's channels move */
+        d = p->numChannels;
+        p->ch[d] = p->ch[ch];
+        for (int pt = 0; pt < DSFL_PATTERNS; pt++) {
+            engine_clear_channel(p, pt, d);
+            memcpy(p->pat[pt].steps[d], p->pat[pt].steps[ch], sizeof(p->pat[pt].steps[d]));
+        }
+        for (int i = 0, n = p->noteCount; i < n; i++)
+            if (p->notes[i].ch == ch) {
+                Note k = p->notes[i];
+                k.ch = (uint8_t)d;
+                engine_note_add(p, &k);
+            }
+        p->numChannels++;
+        engine_rebuild_cache(p);
+    } else d = engine_channel_dup(p, ch);
     app_unlock();
-    audio_channels_shifted(d);
+    if (jam_on()) {
+        char err[48];
+        audio_setup_channel(d, err, sizeof(err));
+    } else audio_channels_shifted(d);
     act_select_channel(a, d);
     app_status(a, "Channel duplicated");
 }

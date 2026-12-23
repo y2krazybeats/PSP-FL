@@ -223,6 +223,12 @@ static void draw_hints(App *a, Surf *s)
         ui_hints(s, sh, 3);
         return;
     }
+    if (a->overlay == OV_JAM) {
+        static const char *const j0[] = { "\x1E""pick", "\x0E""ok", "\x0F""close" };
+        static const char *const j1[] = { "\x1F""pick", "\x0E""ok", "\x0F""back to the beat" };
+        ui_hints(s, jam_on() ? j1 : j0, 3);
+        return;
+    }
     if (a->overlay == OV_QUAD) {
         const char *const qd[] = { "\x05""move", KNOB_HINT, "\x10""layer", "\x0E""hear C4", "\x0F""back" };
         ui_hints(s, qd, 5);
@@ -328,6 +334,7 @@ static void draw_all(App *a)
     case OV_QUAD: quad_draw(a, s); break;
     case OV_CHOP: chop_draw(a, s); break;
     case OV_SHARE: share_draw(a, s); break;
+    case OV_JAM: jam_draw(a, s); break;
     default: break;
     }
     draw_toolbar(a, s);
@@ -490,6 +497,7 @@ static void handle(App *a, In *in)
     case OV_QUAD: quad_input(a, in); return;
     case OV_CHOP: chop_input(a, in); return;
     case OV_SHARE: share_input(a, in); return;
+    case OV_JAM: jam_input(a, in); return;
     default: break;
     }
     if (in->lTap || in->rTap) {
@@ -607,6 +615,7 @@ int main(int argc, char **argv)
         battery_poll(a);
         autosave_tick(a);
         if (a->overlay == OV_SHARE) share_tick(a);
+        jam_ui_tick(a);
         if (a->statusT > 0) a->statusT--;
         uint32_t t1 = plat_us();
         if (frame_wanted(a, &in)) {

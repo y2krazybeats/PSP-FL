@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <netdb.h>
+#include <time.h>
 #include "plat.h"
 
 static FILE *s_script, *s_wav;
@@ -193,6 +195,10 @@ void plat_present(const uint16_t *fb)
         if (vf) fwrite(fb, 2, 480 * 272, vf);
     }
     s_frame++;
+    if (getenv("PSPFL_REALTIME")) {
+        struct timespec t = { 0, 15000000 };
+        nanosleep(&t, NULL);
+    }
     if (s_cb) {
         static int16_t buf[4096 * 2];
         s_carry += s_rate / 60.0;
@@ -284,3 +290,12 @@ int plat_net_state(char *ip, int n)
 }
 void plat_net_stop(void) { s_net = 0; }
 int plat_net_port(void) { return 8080; }
+
+int plat_net_resolve(const char *host, char *ip, int n)
+{
+    struct hostent *h = gethostbyname(host);
+    if (!h || !h->h_addr_list[0]) return 0;
+    const uint8_t *b = (const uint8_t *)h->h_addr_list[0];
+    snprintf(ip, n, "%d.%d.%d.%d", b[0], b[1], b[2], b[3]);
+    return 1;
+}

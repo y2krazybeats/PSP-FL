@@ -11,3 +11,7 @@ snapshots/
 out/
 builds/*
 !builds/released/
+
+server/jam_server
+server/jam_bot
+shots_jam/
