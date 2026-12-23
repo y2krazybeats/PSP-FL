@@ -1,4 +1,4 @@
-# Plugin UIs: Citrus, Syrum editor, Quadrosphere sources
+# Plugin UIs: Citrus, Syrum (all pages), Quadrosphere
 wait 20
 tap l
 wait 5
@@ -25,4 +25,64 @@ tap tri
 wait 3
 shot p02_citrus_chan
 tap o
+wait 3
+tap l
+wait 5
+tap left
+wait 2
+tap left
+wait 2
+tap down
+tap x
+wait 3
+tap down
+tap down
+tap down
+wait 2
+shot s00_syrum_list
+tap x
+wait 10
+tap r
+wait 5
+tap tri
+wait 3
+tap down
+tap down
+tap down
+tap left
+tap x
+wait 5
+hold x 40
+shot s01_syrum_osc
+tap right
+tap right
+stick 0 100 10
+wait 10
+shot s02_syrum_osc_edit
+tap tri
+wait 3
+hold x 40
+shot s03_syrum_mod
+tap tri
+wait 3
+shot s04_syrum_fx
+tap tri
+wait 3
+hold x 30
+shot s05_syrum_voice
+tap tri
+wait 3
+tap up
+tap up
+tap up
+tap up
+wait 2
+shot s06_syrum_tabs
+touch 130 38
+wait 3
+drag 148 130 148 100 12
+wait 3
+shot s07_syrum_touch
+tap o
+wait 3
 quit

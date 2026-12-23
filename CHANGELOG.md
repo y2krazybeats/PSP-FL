@@ -48,6 +48,17 @@ Everything here came from what people asked for after v1.0.
   beats or every beat), 3/4 Speed and 1/4 Speed. 1/2 Speed (a whole bar) is still there.
 - New VOLUME slots: Sidechain 1/2, Half Bar Gate, Fade In 2 Bt, Fade Out 2 Bt.
 
+**Syrum and Quadrosphere get new looks**
+- Syrum fills the screen as a dark rack synth with four tabs: OSC (OSC A and OSC B with a 3D
+  wavetable view showing all 8 frames, plus FILTER with a live curve), MOD (ENV 1, ENV 2, LFO 1 and
+  LFO 2 with graphs and moving dots), FX (distortion, delay and reverb rack) and VOICE (voicing
+  plus a keyboard that lights up as notes play). The preset name, master knob and output meter sit
+  in the header.
+- Quadrosphere fills the screen in a blue "power synth" look: a MAIN page with the patch screen,
+  orb and all four layers, MASTER TONE faders for brightness and noise, and A / B / C / D layer
+  pages with a big wave screen and a mini layer mixer. Gold marks show which layers are on.
+- Both work with touch on Vita: tap a tab or button, drag a knob up or down.
+
 **New names**
 - Gross Beat is now Gross Beef, the slicer is Slyce-X and the Synth is Citrus (Syrum and
   Quadrosphere keep their names). Songs open the same as before.

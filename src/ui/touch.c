@@ -72,6 +72,7 @@ int touch_handle(App *a, In *in)
     case OV_HELP: return help_touch(a, in);
     case OV_CHAN: return chan_touch(a, in);
     case OV_QUAD: return quad_touch(a, in);
+    case OV_SYRUM: return syr_touch(a, in);
     case OV_CONFIRM: return confirm_touch(a, in);
     case OV_SAVEAS: return saveas_touch(a, in);
     default: return 0;

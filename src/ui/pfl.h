@@ -127,6 +127,7 @@ int kb_touch(App *a, In *in);
 int help_touch(App *a, In *in);
 int chan_touch(App *a, In *in);
 int quad_touch(App *a, In *in);
+int syr_touch(App *a, In *in);
 int confirm_touch(App *a, In *in);
 int saveas_touch(App *a, In *in);
 void quad_open(App *a);
