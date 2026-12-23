@@ -125,6 +125,7 @@ void pk_panel(Surf *s, int x, int y, int w, int h, const char *title, int st)
     const Skin *k = skin(st);
     gfx_fill(s, x, y, w, h, k->edge);
     gfx_fill(s, x + 1, y + 1, w - 2, h - 2, k->panel);
+    audit_panel(x, y, w, h, title && title[0] ? title : "panel");
     if (title) {
         gfx_grad(s, x + 1, y + 1, w - 2, 12, k->head0, k->head1);
         gfx_hline(s, x + 1, y + 13, w - 2, k->edge);
@@ -137,6 +138,7 @@ void pk_screen(Surf *s, int x, int y, int w, int h, int st)
     const Skin *k = skin(st);
     gfx_fill(s, x, y, w, h, k->lcdEdge);
     gfx_fill(s, x + 1, y + 1, w - 2, h - 2, k->lcd);
+    audit_panel(x, y, w, h, "screen");
 }
 
 void pk_grid(Surf *s, int x, int y, int w, int h, int nx, int ny, Col c)

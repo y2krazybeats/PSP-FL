@@ -86,19 +86,19 @@ static int build(App *a, Cell *c)
                              r3[2] = { P_A_PAN, P_A_LVL };
             static const char *const l1[4] = { "POS", "UNI", "DET", "BLEND" };
             for (int i = 0; i < 4; i++) {
-                n = addk(c, n, b + r1[i] - P_A_ON, px + 3 + i * 37, CT + 72, 37);
+                n = addk(c, n, b + r1[i] - P_A_ON, px + 3 + i * 37, CT + 66, 37);
                 c[n - 1].label = l1[i];
             }
-            for (int i = 0; i < 4; i++) n = addk(c, n, b + r2[i] - P_A_ON, px + 3 + i * 37, CT + 113, 37);
-            for (int i = 0; i < 2; i++) n = addk(c, n, b + r3[i] - P_A_ON, px + 3 + i * 37, CT + 154, 37);
+            for (int i = 0; i < 4; i++) n = addk(c, n, b + r2[i] - P_A_ON, px + 3 + i * 37, CT + 107, 37);
+            for (int i = 0; i < 2; i++) n = addk(c, n, b + r3[i] - P_A_ON, px + 3 + (i + 1) * 37, CT + 148, 37);
         }
         {
             int fx = WX + 4 + 2 * 158;
             n = addtog(c, n, P_F_ON, "FILTER", fx + 2, CT + 1, 70);
             n = addsel(c, n, P_F_TYPE, fx + 5, CT + 16, 142);
             static const int f1[3] = { P_F_CUT, P_F_RES, P_F_DRIVE }, f2[3] = { P_F_FAT, P_F_MIX, P_F_KEY };
-            for (int i = 0; i < 3; i++) n = addk(c, n, f1[i], fx + 2 + i * 49, CT + 72, 49);
-            for (int i = 0; i < 3; i++) n = addk(c, n, f2[i], fx + 2 + i * 49, CT + 113, 49);
+            for (int i = 0; i < 3; i++) n = addk(c, n, f1[i], fx + 2 + i * 49, CT + 66, 49);
+            for (int i = 0; i < 3; i++) n = addk(c, n, f2[i], fx + 2 + i * 49, CT + 107, 49);
         }
         break;
     case PG_MOD: {
@@ -106,7 +106,7 @@ static int build(App *a, Cell *c)
             { P_L1_SHAPE, P_L1_RATE, P_L1_DEPTH, P_L1_DEST, P_L1_RISE }, { P_L2_SHAPE, P_L2_RATE, P_L2_DEPTH, P_L2_DEST, P_L2_RISE } };
         for (int g = 0; g < 4; g++) {
             int qx = WX + 4 + (g & 1) * 236, qy = CT + (g >> 1) * 99;
-            for (int i = 0; i < 5; i++) n = addk(c, n, q[g][i], qx + 1 + i * 46, qy + 55, 46);
+            for (int i = 0; i < 5; i++) n = addk(c, n, q[g][i], qx + 1 + i * 46, qy + 50, 46);
         }
         break;
     }
@@ -400,22 +400,22 @@ void syr_draw(App *a, Surf *s)
         for (int o = 0; o < 2; o++) {
             int px = WX + 4 + o * 158;
             pk_panel(s, px, CT, 154, WH - HDR - 5, "", PK_DARK);
-            wt_stack(s, o, px + 5, CT + 31, 144, 38, sp->p[o ? P_B_ON : P_A_ON]);
+            wt_stack(s, o, px + 5, CT + 31, 144, 33, sp->p[o ? P_B_ON : P_A_ON]);
             int pos = syrum_wt_pos(o);
             snprintf(t, sizeof(t), "%d/%d", (pos >> 8) + 1, SYR_FRAMES);
-            ui_text_box(s, F_SMALL, px + 110, CT + 32, 36, 10, t, HEXC(0x8E989F), AL_R);
+            ui_text_box(s, F_SMALL, px + 105, CT + 34, 40, 10, t, HEXC(0x8E989F), AL_R);
         }
         {
             int fx = WX + 4 + 2 * 158;
             pk_panel(s, fx, CT, WW - 8 - 2 * 158, WH - HDR - 5, "", PK_DARK);
-            filter_view(s, fx + 5, CT + 31, 142, 38);
+            filter_view(s, fx + 5, CT + 31, 142, 33);
             snprintf(t, sizeof(t), "VOICES  %d", syrum_voices());
-            ui_text_box(s, F_SMALL, fx + 8, CT + 162, 70, 12, t, HEXC(0x9AA5AE), AL_L);
+            ui_text_box(s, F_SMALL, fx + 8, CT + 156, 70, 12, t, HEXC(0x9AA5AE), AL_L);
             int cut = syrum_cutoff_view();
-            ui_text_box(s, F_SMALL, fx + 8, CT + 178, 44, 12, "CUTOFF", HEXC(0x9AA5AE), AL_L);
-            gfx_fill(s, fx + 54, CT + 182, 88, 4, HEXC(0x15181B));
-            gfx_fill(s, fx + 54, CT + 182, (cut > 127 ? 127 : cut < 0 ? 0 : cut) * 88 / 127, 4, C_BLUE);
-            audit_obj(fx + 54, CT + 182, 88, 4, "(bar)");
+            ui_text_box(s, F_SMALL, fx + 8, CT + 172, 44, 12, "CUTOFF", HEXC(0x9AA5AE), AL_L);
+            gfx_fill(s, fx + 54, CT + 176, 88, 4, HEXC(0x15181B));
+            gfx_fill(s, fx + 54, CT + 176, (cut > 127 ? 127 : cut < 0 ? 0 : cut) * 88 / 127, 4, C_BLUE);
+            audit_obj(fx + 54, CT + 176, 88, 4, "(bar)");
         }
         break;
     case PG_MOD: {
@@ -424,9 +424,9 @@ void syr_draw(App *a, Surf *s)
         for (int g = 0; g < 4; g++) {
             int qx = WX + 4 + (g & 1) * 236, qy = CT + (g >> 1) * 99;
             pk_panel(s, qx, qy, 232, 96, nm[g], PK_DARK);
-            if (g == 0) env_view(s, qx + 4, qy + 16, 224, 38, p->p[P_E1_A], p->p[P_E1_H], p->p[P_E1_D], p->p[P_E1_S], p->p[P_E1_R], 0);
-            else if (g == 1) env_view(s, qx + 4, qy + 16, 224, 38, p->p[P_E2_A], 0, p->p[P_E2_D], p->p[P_E2_S], p->p[P_E2_R], 1);
-            else lfo_view(s, g - 2, qx + 4, qy + 16, 224, 38);
+            if (g == 0) env_view(s, qx + 4, qy + 16, 224, 32, p->p[P_E1_A], p->p[P_E1_H], p->p[P_E1_D], p->p[P_E1_S], p->p[P_E1_R], 0);
+            else if (g == 1) env_view(s, qx + 4, qy + 16, 224, 32, p->p[P_E2_A], 0, p->p[P_E2_D], p->p[P_E2_S], p->p[P_E2_R], 1);
+            else lfo_view(s, g - 2, qx + 4, qy + 16, 224, 32);
         }
         break;
     }

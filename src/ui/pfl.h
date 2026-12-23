@@ -190,6 +190,7 @@ void audit_overlay(int x, int y, int w, int h);
 void audit_shot(const char *name);
 void audit_line(int x, int y, int w, int h, const char *what);
 void audit_border(int x, int y, int w, int h, int round, const char *what);
+void audit_panel(int x, int y, int w, int h, const char *what);
 void audit_inside(int x, int y, int w, int h, int px, int py, int pw, int ph, int centreV, const char *what);
 
 void rack_draw(App *a, Surf *s);

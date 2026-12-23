@@ -282,6 +282,7 @@ static void column(Surf *s, int x)
     gfx_fill(s, x + 1, CY + 1, CW - 2, QB - 6 - CY, HEXC(0x2B3B84));
     gfx_hline(s, x + 1, CY + 1, CW - 2, HEXC(0x4A5FB4));
     audit_border(x, CY, CW, QB - 4 - CY, 0, "quad column");
+    audit_panel(x, CY, CW, QB - 4 - CY, "column");
 }
 
 void quad_draw(App *a, Surf *s)

@@ -18,8 +18,39 @@ typedef struct {
 } AFrame;
 static AFrame s_fr[1500];
 static int s_nfr;
+/* Panels: anything (text or part) whose centre sits inside a panel must keep clear of the panel's
+   edges - text by 3 px, parts by 2 px - so nothing ever crowds or touches a frame. */
+static AFrame s_pan[120];
+static int s_npan;
 
-void audit_frame(void) { s_nbox = s_nov = s_ncut = s_ncen = s_nfr = s_nplace = 0; }
+void audit_frame(void) { s_nbox = s_nov = s_ncut = s_ncen = s_nfr = s_nplace = s_npan = 0; }
+
+void audit_panel(int x, int y, int w, int h, const char *what)
+{
+    if (w <= 0 || h <= 0 || s_npan >= 120) return;
+    AFrame *f = &s_pan[s_npan++];
+    f->x = (int16_t)x, f->y = (int16_t)y, f->w = (int16_t)w, f->h = (int16_t)h;
+    snprintf(f->t, sizeof(f->t), "%s", what);
+}
+
+static void panel_check(void)
+{
+    for (int i = 0; i < s_nbox; i++) {
+        ABox *b = &s_box[i];
+        int cx = b->x + b->w / 2, cy = b->y + b->h / 2, best = -1;
+        for (int k = 0; k < s_npan; k++) {
+            AFrame *f = &s_pan[k];
+            if (cx < f->x || cx >= f->x + f->w || cy < f->y || cy >= f->y + f->h) continue;
+            if (best < 0 || f->w * f->h < s_pan[best].w * s_pan[best].h) best = k;
+        }
+        if (best < 0) continue;
+        AFrame *f = &s_pan[best];
+        int need = b->obj ? 2 : 3;
+        int l = b->x - f->x, t = b->y - f->y, r = f->x + f->w - (b->x + b->w), bt = f->y + f->h - (b->y + b->h);
+        if ((l < need || t < need || r < need || bt < need) && s_nplace < 64)
+            snprintf(s_place[s_nplace++], 120, "too close to %s edge: %s (left %d top %d right %d bottom %d)", f->t, b->t, l, t, r, bt);
+    }
+}
 
 void audit_line(int x, int y, int w, int h, const char *what)
 {
@@ -88,6 +119,13 @@ void audit_overlay(int x, int y, int w, int h)
         s_fr[k++] = *f;
     }
     s_nfr = k;
+    k = 0;
+    for (int i = 0; i < s_npan; i++) {
+        AFrame *f = &s_pan[i];
+        if (x < f->x + f->w && f->x < x + w && y < f->y + f->h && f->y < y + h) continue;
+        s_pan[k++] = s_pan[i];
+    }
+    s_npan = k;
 }
 static void cut(const char *t, int w, int maxw)
 {
@@ -99,6 +137,7 @@ static void centre(int x, int y, int w, int h, const char *t)
 }
 void audit_shot(const char *name)
 {
+    panel_check();
     char p[200];
     const char *dir = getenv("PSPFL_SHOTS") ? getenv("PSPFL_SHOTS") : "shots";
     snprintf(p, sizeof(p), "%s/overlap.txt", dir);
@@ -139,6 +178,7 @@ void audit_overlay(int x, int y, int w, int h) { (void)x, (void)y, (void)w, (voi
 void audit_shot(const char *name) { (void)name; }
 void audit_line(int x, int y, int w, int h, const char *what) { (void)x, (void)y, (void)w, (void)h, (void)what; }
 void audit_border(int x, int y, int w, int h, int round, const char *what) { (void)x, (void)y, (void)w, (void)h, (void)round, (void)what; }
+void audit_panel(int x, int y, int w, int h, const char *what) { (void)x, (void)y, (void)w, (void)h, (void)what; }
 void audit_inside(int x, int y, int w, int h, int px, int py, int pw, int ph, int centreV, const char *what)
 {
     (void)x, (void)y, (void)w, (void)h, (void)px, (void)py, (void)pw, (void)ph, (void)centreV, (void)what;
