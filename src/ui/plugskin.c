@@ -53,7 +53,7 @@ void pk_knob(Surf *s, int cx, int cy, int r, int v, int mn, int mx, int bip, int
     float from = bip ? (av < 0 ? av : 0) : -A, to = bip ? (av < 0 ? 0 : av) : av;
     for (float R = r + 2.0f; R <= r + 3.6f; R += 0.8f) {
         arc_px(s, cx, cy, R, -A, A, k->track, 16);
-        if (to - from > 0.01f) arc_px(s, cx, cy, R, from, to, k->arc, 16);
+        if (to - from > 0.01f) arc_px(s, cx, cy, R, from, to, focus ? C_FOCUS : k->arc, 16);
     }
     gfx_disc(s, cx, cy, r, k->rim);
     gfx_disc(s, cx, cy, r - 1, k->disc);
@@ -62,7 +62,6 @@ void pk_knob(Surf *s, int cx, int cy, int r, int v, int mn, int mx, int bip, int
     float sx = sinf(av), sy = -cosf(av);
     gfx_line(s, cx + (int)lroundf(sx * (r * 0.3f)), cy + (int)lroundf(sy * (r * 0.3f)), cx + (int)lroundf(sx * (r - 1.5f)),
         cy + (int)lroundf(sy * (r - 1.5f)), k->tick);
-    if (focus) gfx_ring(s, cx, cy, r + 4, C_FOCUS);
     int rr = r + 4;
     audit_obj(cx - rr, cy - rr, rr * 2 + 1, rr * 2 + 1, "(knob)");
 }
@@ -72,13 +71,13 @@ void pk_kcell(Surf *s, const Cell *c, int focus, int st, int noval)
     const Skin *k = skin(st);
     if (noval) {
         int cy = c->y + c->h / 2;
-        ui_text_box(s, F_SMALL, c->x, cy - 5, c->w - 22, 10, c->label, focus ? C_FOCUS : k->lab, AL_R);
+        ui_text_box(s, F_SMALL, c->x, cy - 5, c->w - 30, 10, c->label, focus ? C_FOCUS : k->lab, AL_R);
         pk_knob(s, c->x + c->w - 10, cy, 7, c->v, c->mn, c->mx, c->bip, focus, st);
         return;
     }
     int cx = c->x + c->w / 2;
     /* the value shows only on the knob you're on, so rows of knobs stay calm (like hovering in a plugin) */
-    if (focus) ui_text_box(s, F_SMALL, c->x, c->y, c->w, 10, ui_fit(F_SMALL, c->val, c->w - 2), k->val, AL_C);
+    if (focus) ui_text_box(s, F_SMALL, c->x, c->y - 1, c->w, 10, ui_fit(F_SMALL, c->val, c->w - 2), k->val, AL_C);
     int ky = c->y + 20;
     pk_knob(s, cx, ky, 6, c->v, c->mn, c->mx, c->bip, focus, st);
     ui_text_box(s, F_SMALL, c->x, ky + 11, c->w, 10, ui_fit(F_SMALL, c->label, c->w - 2), focus ? C_FOCUS : k->lab, AL_C);
@@ -88,36 +87,33 @@ void pk_toggle(Surf *s, const Cell *c, int focus, int st)
 {
     const Skin *k = skin(st);
     int bx = c->x + 2, by = c->y + (c->h - 8) / 2;
-    gfx_fill(s, bx, by, 8, 8, k->rim);
+    gfx_fill(s, bx, by, 8, 8, focus ? C_FOCUS : k->rim);
     gfx_fill(s, bx + 1, by + 1, 6, 6, c->on ? k->arc : k->lcd);
     if (c->on) gfx_fill(s, bx + 2, by + 2, 2, 2, gfx_mix(k->arc, HEXC(0xFFFFFF), 10));
     audit_obj(bx, by, 8, 8, "(toggle)");
-    ui_text_box(s, F_SMALL, c->x + 14, c->y, c->w - 16, c->h, c->label, c->on ? k->txt : k->lab, AL_L);
-    if (focus) ui_focus(s, c->x - 1, c->y - 1, c->w + 2, c->h + 2);
+    ui_text_box(s, F_SMALL, c->x + 14, c->y, c->w - 16, c->h, c->label, focus ? C_FOCUS : c->on ? k->txt : k->lab, AL_L);
 }
 
 void pk_select(Surf *s, const Cell *c, int focus, int st)
 {
     const Skin *k = skin(st);
-    gfx_fill(s, c->x, c->y, c->w, c->h, k->lcdEdge);
+    gfx_fill(s, c->x, c->y, c->w, c->h, focus ? C_FOCUS : k->lcdEdge);
     gfx_fill(s, c->x + 1, c->y + 1, c->w - 2, c->h - 2, k->lcd);
     int ah = c->h - 6 > 7 ? 7 : c->h - 6;
     gfx_tri(s, c->x + 4, c->y + (c->h - ah) / 2, 4, ah, 1, k->lab);
     gfx_tri(s, c->x + c->w - 8, c->y + (c->h - ah) / 2, 4, ah, 0, k->lab);
     audit_obj(c->x + 4, c->y + (c->h - ah) / 2, 4, ah, "(arrow)");
     audit_obj(c->x + c->w - 8, c->y + (c->h - ah) / 2, 4, ah, "(arrow)");
-    ui_text_box(s, F_SMALL, c->x + 11, c->y, c->w - 22, c->h, ui_fit(F_SMALL, c->val, c->w - 24), k->txt, AL_C);
-    if (focus) ui_focus(s, c->x - 2, c->y - 2, c->w + 4, c->h + 4);
+    ui_text_box(s, F_SMALL, c->x + 11, c->y, c->w - 22, c->h, ui_fit(F_SMALL, c->val, c->w - 24), focus ? C_FOCUS : k->txt, AL_C);
 }
 
 void pk_tab(Surf *s, const Cell *c, int focus, int st)
 {
     const Skin *k = skin(st);
     gfx_grad(s, c->x, c->y, c->w, c->h, c->on ? k->head0 : k->panel, c->on ? k->head1 : k->edge);
-    gfx_rect(s, c->x, c->y, c->w, c->h, k->edge);
+    gfx_rect(s, c->x, c->y, c->w, c->h, focus ? C_FOCUS : k->edge);
     if (c->on) gfx_hline(s, c->x + 1, c->y + 1, c->w - 2, gfx_mix(k->head0, HEXC(0xFFFFFF), 5));
     ui_text_box(s, F_SMALL, c->x + 1, c->y, c->w - 2, c->h, c->label, c->on ? k->txt : k->lab, AL_C);
-    if (focus) ui_focus(s, c->x - 1, c->y - 1, c->w + 2, c->h + 2);
 }
 
 void pk_panel(Surf *s, int x, int y, int w, int h, const char *title, int st)

@@ -74,7 +74,7 @@ static int build(App *a, Cell *c)
         c[n].x = (int16_t)(WX + 78 + i * 50), c[n].y = WY + 3, c[n].w = 48, c[n].h = HDR - 6;
         n++;
     }
-    n = addk(c, n, P_MASTER, WX + WW - 80, WY + 3, 60);
+    n = addk(c, n, P_MASTER, WX + WW - 90, WY + 3, 70);
     c[n - 1].h = HDR - 6;
     switch (a->syPage) {
     case PG_OSC:
@@ -335,28 +335,29 @@ static void header(App *a, Surf *s, const Cell *c, int sel)
     gfx_grad(s, WX + 1, WY + 1, WW - 2, HDR, HEXC(0x23272C), HEXC(0x181B1E));
     gfx_hline(s, WX + 1, WY + HDR + 1, WW - 2, HEXC(0x0B0D0F));
     /* wordmark: a small wave + SYRUM */
-    int lx = WX + 8, ly = WY + 6;
+    /* wordmark: one sine cycle sitting on the same centre line as the letters, 4 px before them */
+    int lx = WX + 9, ly = WY + 7, mid = ly + 8;
     for (int i = 0; i < 12; i++) {
-        int y0 = ly + 9 - (int)(sinf(i * 0.52f) * 5), y1 = ly + 9 - (int)(sinf((i + 1) * 0.52f) * 5);
+        int y0 = mid - (int)lroundf(sinf(i * 0.5236f) * 5), y1 = mid - (int)lroundf(sinf((i + 1) * 0.5236f) * 5);
         gfx_line(s, lx + i, y0, lx + i + 1, y1, C_BLUE);
     }
-    gfx_text_big(s, F_TITLE, lx + 16, ly, "SYRUM", 1, HEXC(0xFFFFFF), HEXC(0xB9C3CC), HEXC(0x0B0D0F), 0);
-    audit_obj(lx, ly, 62, 18, "(wordmark)");
+    gfx_text_big(s, F_TITLE, lx + 17, ly, "SYRUM", 1, HEXC(0xFFFFFF), HEXC(0xB9C3CC), HEXC(0x0B0D0F), 0);
+    audit_obj(lx, ly, 63, 17, "(wordmark)");
     for (int i = 0; i < NPG; i++) {
         const Cell *t = &c[i];
         int on = t->on;
         gfx_grad(s, t->x, t->y, t->w, t->h, on ? HEXC(0x30363D) : HEXC(0x1E2226), on ? HEXC(0x262B31) : HEXC(0x181B1E));
-        gfx_rect(s, t->x, t->y, t->w, t->h, HEXC(0x0B0D0F));
+        gfx_rect(s, t->x, t->y, t->w, t->h, sel == i ? C_FOCUS : HEXC(0x0B0D0F));
         int cx = t->x + t->w / 2;
         if (on) {
-            gfx_blend(s, cx - 5, t->y + 2, 11, 7, C_BLUE, 4);
+            /* round glow: soft rings fading out from the lit LED, no box */
+            for (int g = 4; g >= 3; g--) gfx_disc(s, cx, t->y + 5, g, gfx_mix(on ? HEXC(0x30363D) : HEXC(0x1E2226), C_BLUE, g == 4 ? 4 : 8));
             gfx_disc(s, cx, t->y + 5, 2, HEXC(0xBFE2FF));
         } else gfx_disc(s, cx, t->y + 5, 2, HEXC(0x3A4148));
-        audit_obj(cx - 5, t->y + 2, 11, 7, "(tab led)");
+        audit_obj(cx - 4, t->y + 1, 9, 9, "(tab led)");
         ui_text_box(s, F_SMALL, t->x + 1, t->y + 10, t->w - 2, t->h - 11, t->label, on ? HEXC(0xFFFFFF) : HEXC(0x7E8890), AL_C);
-        if (sel == i) ui_focus(s, t->x - 1, t->y - 1, t->w + 2, t->h + 2);
     }
-    int px = WX + 282, pw = WX + WW - 84 - px;
+    int px = WX + 282, pw = WX + WW - 94 - px;
     pk_screen(s, px, WY + 3, pw, HDR - 6, PK_DARK);
     ui_text_box(s, F_SMALL, px + 5, WY + 4, pw - 10, 11, ui_fit(F_SMALL, sp->name, pw - 12), HEXC(0x5DB3F2), AL_L);
     if (sel > NPG && c[sel].id < ID_TAB) {

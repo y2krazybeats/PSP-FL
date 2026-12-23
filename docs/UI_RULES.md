@@ -9,3 +9,7 @@
 4. Centred labels are measured from the pixels and must be centred to within 1 px.
 5. Nothing is cut off or leaves the screen.
 6. Every change gets the automatic audit on all scripts plus a zoomed-in look at the screenshots.
+7. The selection highlight stays inside the thing you're on: an orange border, arc, track or label.
+   It never draws an extra outline around a control, so it can't touch or cross nearby text.
+8. Small labels sit at least 3 px from the control they name, and a header's text and its knob or
+   meter keep a visible gap.

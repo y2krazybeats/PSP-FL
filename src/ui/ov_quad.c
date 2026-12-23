@@ -14,16 +14,18 @@
 #define QW_H (GH - HINT_H - TB_H - 4)
 #define QB (QW_Y + QW_H)
 /* three columns, Omnisphere-style: controls | screen | controls */
-#define CY 84
+#define CY 88
 #define LX 8
 #define CW 104
 #define SX (LX + CW + 6)
 #define SW (GW - 2 * SX)
 #define RX (SX + SW + 6)
-#define SH 112
-#define R1 94  /* row 1: selector boxes / buttons */
-#define R2 132 /* row 2: knob cells (knob centre R2 + 20) */
-#define R3 210 /* row 3: sliders / boxes level with the master tone row */
+#define SH 108
+#define TP_Y (CY + SH + 4) /* bottom centre panel (master tone / layer mix) */
+#define TP_H (QB - 4 - TP_Y)
+#define R1 98  /* row 1: selector boxes / buttons */
+#define R2 136 /* row 2: knob cells (knob centre R2 + 20) */
+#define R3 218 /* row 3: sliders / boxes level with the master tone row */
 
 enum { Q_MODE = 1, Q_TABM, Q_TAB0, Q_TAB1, Q_TAB2, Q_TAB3, Q_SRC, Q_POS, Q_OCT, Q_SEMI, Q_DET, Q_LVL, Q_DEC, Q_MOTION, Q_LOFI, Q_NOISE,
     Q_BRIGHT, Q_PREV, Q_NEXT, Q_PLAY, Q_VIEW0, Q_VIEW1, Q_VOL, Q_MUTE, Q_SOLO };
@@ -70,12 +72,12 @@ static int build(App *a, Cell *c)
     Channel *ch = &a->proj.ch[a->sel];
     const uint8_t *q = quad_params(ch);
     int n = 0;
-    cell(c, &n, CK_BTN, Q_PREV, "<", GW / 2 - 96, QW_Y + 19, 16, 15);
-    cell(c, &n, CK_BTN, Q_NEXT, ">", GW / 2 + 80, QW_Y + 19, 16, 15);
+    cell(c, &n, CK_BTN, Q_PREV, "<", GW / 2 - 96, QW_Y + 19, 16, 16);
+    cell(c, &n, CK_BTN, Q_NEXT, ">", GW / 2 + 80, QW_Y + 19, 16, 16);
     static const char *tabs[5] = { "MAIN", "A", "B", "C", "D" };
     int tw = 34, tx = GW / 2 - (5 * tw + 4 * 4) / 2;
     for (int i = 0; i < 5; i++) {
-        Cell *k = cell(c, &n, CK_BTN, i ? Q_TAB0 + i - 1 : Q_TABM, tabs[i], tx + i * (tw + 4), QW_Y + 39, tw, 13);
+        Cell *k = cell(c, &n, CK_BTN, i ? Q_TAB0 + i - 1 : Q_TABM, tabs[i], tx + i * (tw + 4), QW_Y + 43, tw, 13);
         k->on = s_page == i;
     }
     Cell *k;
@@ -240,33 +242,42 @@ static void label(Surf *s, int x, int y, int w, const char *t, int foc)
 
 static void fader(Surf *s, const Cell *k, int foc)
 {
+    /* label left, value right on one line; a thin track and a small cap 8 px below it */
     int tx = k->x + 4, tw = k->w - 8, ty = k->y + 18, rng = k->mx - k->mn ? k->mx - k->mn : 1;
-    gfx_fill(s, tx, ty - 1, tw, 4, HEXC(0x10163A));
-    gfx_fill(s, tx, ty, (k->v - k->mn) * tw / rng, 2, BL_HI);
+    gfx_fill(s, tx, ty - 1, tw, 3, HEXC(0x141A44));
+    gfx_fill(s, tx, ty - 1, (k->v - k->mn) * tw / rng, 3, foc ? C_FOCUS : HEXC(0x6E95F0));
     int hx = tx + (k->v - k->mn) * (tw - 8) / rng;
-    gfx_fill(s, hx - 1, ty - 7, 10, 16, BL_EDGE);
-    gfx_grad(s, hx, ty - 6, 8, 14, HEXC(0xE6E9F0), HEXC(0x9AA2B4));
-    gfx_hline(s, hx + 1, ty + 1, 6, HEXC(0x2A3060));
-    audit_obj(hx - 1, ty - 7, 10, 16, "(fader)");
-    ui_text_box(s, F_SMALL, k->x, k->y - 2, k->w / 2, 10, k->label, foc ? C_FOCUS : BL_TXT, AL_L);
-    ui_text_box(s, F_SMALL, k->x + k->w / 2, k->y - 2, k->w / 2, 10, k->val, BL_HI, AL_R);
-    if (foc) ui_focus(s, k->x - 2, k->y - 4, k->w + 4, k->h + 4);
+    gfx_fill(s, hx - 1, ty - 6, 10, 13, foc ? C_FOCUS : BL_EDGE);
+    gfx_fill(s, hx, ty - 5, 8, 11, HEXC(0xD9DEEA));
+    gfx_hline(s, hx + 1, ty, 6, HEXC(0x5A6280));
+    audit_obj(hx - 1, ty - 6, 10, 13, "(fader)");
+    ui_text_box(s, F_SMALL, k->x + 2, k->y - 2, k->w / 2 - 2, 10, k->label, foc ? C_FOCUS : BL_DIM, AL_L);
+    ui_text_box(s, F_SMALL, k->x + k->w / 2, k->y - 2, k->w / 2 - 2, 10, k->val, foc ? C_FOCUS : BL_TXT, AL_R);
 }
 
 static void btn(Surf *s, const Cell *k, int foc)
 {
-    gfx_fill(s, k->x, k->y, k->w, k->h, BL_EDGE);
+    gfx_fill(s, k->x, k->y, k->w, k->h, foc ? C_FOCUS : BL_EDGE);
     if (k->on) gfx_grad(s, k->x + 1, k->y + 1, k->w - 2, k->h - 2, HEXC(0xBFD4FF), HEXC(0x7FA2F0));
     else gfx_grad(s, k->x + 1, k->y + 1, k->w - 2, k->h - 2, HEXC(0xE6E9F0), HEXC(0xA7AEBF));
     ui_text_box(s, F_SMALL, k->x + 1, k->y, k->w - 2, k->h, k->label, BL_EDGE, AL_C);
-    if (foc) ui_focus(s, k->x - 2, k->y - 2, k->w + 4, k->h + 4);
 }
 
 static void minitab(Surf *s, const Cell *k, int foc)
 {
-    gfx_fill(s, k->x, k->y, k->w, k->h, k->on ? HEXC(0x4E68C8) : HEXC(0x1B2252));
+    gfx_fill(s, k->x, k->y, k->w, k->h, foc ? C_FOCUS : k->on ? HEXC(0x4E68C8) : HEXC(0x1B2252));
+    gfx_fill(s, k->x + 1, k->y + 1, k->w - 2, k->h - 2, k->on ? HEXC(0x4E68C8) : HEXC(0x1B2252));
     ui_text_box(s, F_SMALL, k->x, k->y, k->w, k->h, k->label, k->on ? BL_TXT : BL_DIM, AL_C);
-    if (foc) ui_focus(s, k->x - 1, k->y - 1, k->w + 2, k->h + 2);
+}
+
+/* flat panel under the screen with a small centred title, same look as the side columns */
+static void tone_panel(Surf *s, const char *title)
+{
+    gfx_fill(s, SX, TP_Y, SW, TP_H, BL_EDGE);
+    gfx_fill(s, SX + 1, TP_Y + 1, SW - 2, TP_H - 2, HEXC(0x2B3B84));
+    gfx_hline(s, SX + 1, TP_Y + 1, SW - 2, HEXC(0x4A5FB4));
+    audit_panel(SX, TP_Y, SW, TP_H, "tone panel");
+    ui_text_box(s, F_SMALL, SX + 4, TP_Y + 3, SW - 8, 10, title, BL_DIM, AL_C);
 }
 
 static void layer_bar(Surf *s, int x, int y, int w, int lvl)
@@ -297,31 +308,29 @@ void quad_draw(App *a, Surf *s)
     gfx_fill(s, QW_X + 1, QW_Y + 1, QW_W - 2, QW_H - 2, HEXC(0x34479A));
     audit_border(QW_X, QW_Y, QW_W, QW_H, 0, "quad window");
     /* header: subtitle | centred title | orb mark */
-    gfx_grad(s, QW_X + 1, QW_Y + 1, QW_W - 2, 36, HEXC(0x1B2148), HEXC(0x29336C));
-    gfx_hline(s, QW_X + 1, QW_Y + 37, QW_W - 2, HEXC(0x5D72C2));
-    ui_text_box(s, F_BODY, SX, QW_Y + 1, SW, 15, "Q U A D R O S P H E R E", BL_TXT, AL_C);
+    gfx_grad(s, QW_X + 1, QW_Y + 1, QW_W - 2, 38, HEXC(0x1B2148), HEXC(0x29336C));
+    gfx_hline(s, QW_X + 1, QW_Y + 39, QW_W - 2, HEXC(0x5D72C2));
+    ui_text_box(s, F_BODY, SX, QW_Y + 2, SW, 15, "Q U A D R O S P H E R E", BL_TXT, AL_C);
     int pr = q[QG_PRESET];
     int bx = GW / 2 - 98, bw = 196;
-    gfx_round_aa(s, bx, QW_Y + 18, bw, 17, 3, HEXC(0x5D72C2));
-    gfx_round_aa(s, bx + 1, QW_Y + 19, bw - 2, 15, 3, HEXC(0x0E1330));
+    gfx_round_aa(s, bx, QW_Y + 19, bw, 16, 3, s_sel < 2 ? C_FOCUS : HEXC(0x5D72C2));
+    gfx_round_aa(s, bx + 1, QW_Y + 20, bw - 2, 14, 3, HEXC(0x0E1330));
     char t[48];
     snprintf(t, sizeof(t), "%s%s", quad_preset_name(pr), s_pending ? " *" : "");
-    ui_text_box(s, F_SMALL, bx + 20, QW_Y + 19, bw - 40, 15, ui_fit(F_SMALL, t, bw - 42), BL_TXT, AL_C);
+    ui_text_box(s, F_SMALL, bx + 20, QW_Y + 20, bw - 40, 14, ui_fit(F_SMALL, t, bw - 42), BL_TXT, AL_C);
     for (int i = 0; i < 2; i++) {
         const Cell *k = &c[i];
         gfx_tri(s, k->x + 6, k->y + 4, 4, 7, i ? 0 : 1, s_sel == i ? C_FOCUS : BL_HI);
         audit_obj(k->x + 6, k->y + 4, 4, 7, "(arrow)");
-        if (s_sel == i) ui_focus(s, k->x, k->y, k->w, k->h);
     }
     for (int i = 2; i < 7; i++) {
         const Cell *k = &c[i];
-        gfx_fill(s, k->x, k->y, k->w, k->h, HEXC(0x10163A));
+        gfx_fill(s, k->x, k->y, k->w, k->h, s_sel == i ? C_FOCUS : HEXC(0x10163A));
         gfx_fill(s, k->x + 1, k->y + 1, k->w - 2, k->h - 2, k->on ? HEXC(0x9DBBFF) : HEXC(0x26306C));
         ui_text_box(s, F_SMALL, k->x + 1, k->y, k->w - 2, k->h, k->label, k->on ? HEXC(0x10163A) : HEXC(0xC5CEF2), AL_C);
         int lit = i == 2 ? s_page == 0 : q[quad_layer_off(i - 3, QL_LVL)] != 0;
         gfx_fill(s, k->x + 8, k->y + k->h + 2, k->w - 16, 2, lit ? BL_GOLD : HEXC(0x3A4380));
         audit_obj(k->x + 8, k->y + k->h + 2, k->w - 16, 2, "(tab led)");
-        if (s_sel == i) ui_focus(s, k->x - 1, k->y - 1, k->w + 2, k->h + 2);
     }
     column(s, LX);
     column(s, RX);
@@ -364,7 +373,7 @@ void quad_draw(App *a, Surf *s)
                 ui_text_box(s, F_SMALL, SX + SW - 42, ly + 3, 32, 12, t, lv ? BL_HI : BL_DIM, AL_R);
             }
         }
-        label(s, LX + 6, R1 + 16, CW - 12, "MODE", s_sel < n && c[s_sel].id == Q_MODE);
+        label(s, LX + 6, R1 + 17, CW - 12, "MODE", s_sel < n && c[s_sel].id == Q_MODE);
         /* envelope shape for the mode, drawn instead of words */
         int m = q[QG_MODE] < QM_COUNT ? q[QG_MODE] : 0;
         int ex = RX + 6, ew = CW - 12, ey = R2 + 4, eh = 24;
@@ -385,8 +394,8 @@ void quad_draw(App *a, Surf *s)
         }
         pk_poly(s, ev, en, ex + 4, base, BL_HI, HEXC(0x4D7BFF), 4);
         label(s, RX + 6, R2 + 31, CW - 12, s_pending ? "UPDATING" : "ENVELOPE", 0);
-        label(s, RX + 6, R1 + 16, CW - 12, "PREVIEW", s_sel < n && c[s_sel].id == Q_PLAY);
-        ui_text_box(s, F_SMALL, SX, CY + SH + 2, SW, 10, "MASTER TONE", BL_DIM, AL_C);
+        label(s, RX + 6, R1 + 17, CW - 12, "PREVIEW", s_sel < n && c[s_sel].id == Q_PLAY);
+        tone_panel(s, "MASTER TONE");
         int hw = (CW - 12) / 2;
         label(s, RX + 6, R3 - 2, hw - 2, "MUTE", s_sel < n && c[s_sel].id == Q_MUTE);
         label(s, RX + 8 + hw, R3 - 2, hw - 2, "SOLO", s_sel < n && c[s_sel].id == Q_SOLO);
@@ -406,20 +415,20 @@ void quad_draw(App *a, Surf *s)
         int lv = q[quad_layer_off(L, QL_LVL)];
         for (int i = 0; i < m; i++) ys[i] = (int16_t)(mid - wv[i] * amp / 32768);
         pk_poly(s, ys, m, SX + 4, mid, lv ? HEXC(0xDDE8FF) : HEXC(0x56619A), lv ? HEXC(0x4D7BFF) : 0, 4);
-        ui_text_box(s, F_SMALL, SX, CY + SH + 2, SW, 10, "LAYER MIX", BL_DIM, AL_C);
+        tone_panel(s, "LAYER MIX");
         int cw = (SW - 16) / 4;
         for (int k = 0; k < QUAD_LAYERS; k++) {
-            int cx = SX + 8 + k * cw, cy2 = R3 + 4, lv2 = q[quad_layer_off(k, QL_LVL)];
-            gfx_fill(s, cx + 2, cy2, cw - 4, 30, k == L ? HEXC(0x8EC0FF) : BL_EDGE);
-            gfx_fill(s, cx + 3, cy2 + 1, cw - 6, 28, k == L ? HEXC(0x34468E) : HEXC(0x1E275E));
+            int cx = SX + 8 + k * cw, cy2 = TP_Y + 17, lv2 = q[quad_layer_off(k, QL_LVL)];
+            gfx_fill(s, cx + 2, cy2, cw - 4, 27, k == L ? HEXC(0x8EC0FF) : BL_EDGE);
+            gfx_fill(s, cx + 3, cy2 + 1, cw - 6, 25, k == L ? HEXC(0x34468E) : HEXC(0x1E275E));
             char ln[3] = { (char)('A' + k), 0, 0 };
             ui_text_box(s, F_SMALL, cx + 3, cy2 + 2, cw - 6, 11, ln, lv2 ? BL_GOLD : BL_DIM, AL_C);
-            layer_bar(s, cx + 8, cy2 + 19, cw - 16, lv2);
+            layer_bar(s, cx + 8, cy2 + 17, cw - 16, lv2);
         }
-        label(s, LX + 6, R1 + 16, CW - 12, "SOURCE", s_sel < n && c[s_sel].id == Q_SRC);
+        label(s, LX + 6, R1 + 17, CW - 12, "SOURCE", s_sel < n && c[s_sel].id == Q_SRC);
         label(s, LX + 6, R2 + 31, (CW - 12) / 2 - 2, "OCTAVE", s_sel < n && c[s_sel].id == Q_OCT);
         label(s, LX + 8 + (CW - 12) / 2, R2 + 31, (CW - 12) / 2 - 2, "SEMI", s_sel < n && c[s_sel].id == Q_SEMI);
-        label(s, RX + 6, R1 + 16, CW - 12, "PREVIEW", s_sel < n && c[s_sel].id == Q_PLAY);
+        label(s, RX + 6, R1 + 17, CW - 12, "PREVIEW", s_sel < n && c[s_sel].id == Q_PLAY);
     }
     for (int i = 7; i < n; i++) {
         const Cell *k = &c[i];
