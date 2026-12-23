@@ -5,12 +5,14 @@
 **Slyce-X: chop by hand**
 - In the channel settings, highlight Slyce-X and press △ to open the chop editor: a big waveform
   of the whole sample with a cursor.
-- ←→ (or the stick) moves the cursor, ✕ plays from it, △ cuts there, L + △ removes the cut,
+- ←→ (or the stick) scrubs: the cursor moves and you hear the sample under it, like FL. ✕ plays
+  from the cursor, △ cuts there, L + △ removes the cut, R + ←→ slides a cut left or right,
   ↑↓ jumps from slice to slice (and plays it), L + ↑↓ zooms in up to 64x for exact cuts.
-- L = auto chop at the hits, R = even slices (4 / 8 / 16 / 32 / 64), START = play till the end of
-  the sample or just the slice. Up to 64 slices; they play on C4 and up in the piano roll.
-- Vita: tap the waveform to move the cursor and hear it, double-tap to cut, tap the overview strip
-  to jump.
+- L = auto chop at the hits. R = timed: a cut every 1 bar, 1/2, 1/4, 1/8 or 1/16 at the song's
+  tempo (press R again for the next). START = play till the end of the sample or just the slice.
+  Up to 64 slices; they play and retrigger on C4 and up in the piano roll.
+- Vita: tap the waveform to move the cursor and hear it, drag to scrub, double-tap to cut, drag a
+  cut line to move it, tap the overview strip to jump.
 - Auto chop is smarter on melodic samples: it listens over 10 ms instead of 6 ms, so a held bass
   note no longer counts as dozens of hits (a 4-chord sample went from 45 slices to the 12 real
   stabs). Drum loops chop the same as before.
