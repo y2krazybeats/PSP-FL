@@ -14,7 +14,7 @@
 #define PR_KH 8
 #define PR_ROWS 20
 #define VEL_Y (PR_GY + PR_ROWS * PR_KH + 3)
-#define VEL_H (IN_B - VEL_Y)
+#define VEL_H (IN_B + 1 - VEL_Y) /* down to the window border: no light strip above the hint bar */
 
 static const char k_tinyChars[] = "0123456789C-ABDEFG#";
 static const unsigned short k_tiny[] = {

@@ -13,3 +13,11 @@
    It never draws an extra outline around a control, so it can't touch or cross nearby text.
 8. Small labels sit at least 3 px from the control they name, and a header's text and its knob or
    meter keep a visible gap.
+
+9. One edge between a window and the hint bar. A window, full-screen panel or lane ends on the hint
+   bar (or on the window border), never 1-4 px above it: a light row or frame line sitting just above
+   the hint bar's own highlight reads as a double gray bar. A dialog's shadow must not stop one row
+   short of the window's bottom either. `tools/edge_check.py` checks every screen.
+10. Shortcut legends are laid out as a grid: key badges right-aligned on a shared column, labels
+    starting on one line, equal column widths, equal padding above and below. Buttons in a row are the
+    same width with the same gap and line up with the panel above on both sides.

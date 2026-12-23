@@ -8,7 +8,7 @@
 #define GW_X 2
 #define GW_Y 24
 #define GW_W (GW - 4)
-#define GW_H (GH - HINT_H - 2 - GW_Y)
+#define GW_H (GH - HINT_H - GW_Y) /* frame meets the hint bar: one edge, not two */
 #define GY0 (GW_Y + TITLE_H + 1)
 #define LS_X (GW_X + 5)
 #define LS_W 128

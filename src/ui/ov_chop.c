@@ -13,16 +13,19 @@
 #define KW (GW - 12)
 #define KH (GH - HINT_H - KY - 3)
 #define WX (KX + 8)
-#define WY (KY + TITLE_H + 21)
+/* vertical rhythm: 8 px side margins, 4-6 px between blocks, 8 px at the bottom */
+#define IY (KY + TITLE_H + 4)
+#define WY (IY + 17)
 #define WW (KW - 16)
-#define WH 100
-#define OVY (WY + WH + 4)
-#define OVH 10
-#define BY (OVY + OVH + 6)
+#define LGH 34
+#define LGY (KY + KH - 8 - LGH)
 #define BH 17
+#define BY (LGY - 6 - BH)
+#define OVH 10
+#define OVY (BY - 6 - OVH)
+#define WH (OVY - 4 - WY)
 #define BG 10
 #define BW ((WW - 2 * BG) / 3) /* 3 equal buttons, flush with the waveform on both sides */
-#define NOTE_Y (BY + BH + 5)
 #define MAXZ 64
 
 static int s_ch = -1, s_zoom = 1, s_tillEnd = 1, s_held;
@@ -280,18 +283,18 @@ void chop_draw(App *a, Surf *s)
     uint32_t m[DSFL_SLICES];
     int n = marks(m), cs = slice_at(m, n, s_cur);
 
-    /* info row: slice + key | zoom | time */
-    char b[96], k[8], t1[16], t2[16];
-    int iy = KY + TITLE_H + 4;
-    snprintf(b, sizeof(b), "Slice %02d / %02d   %s", cs + 1, n, key_name(DSFL_ROOT_KEY + cs, k));
-    ui_text_box(s, F_SMALL, WX, iy, 150, 13, b, C_TEXT, AL_L);
-    snprintf(b, sizeof(b), "Zoom x%d", s_zoom);
-    int zw = ui_tw(F_SMALL, b); /* badge + text measured together, so it centres on the whole thing */
-    ui_text(s, F_SMALL, WX + (WW - zw) / 2, iy + 1, zw + 1, b, HEXC(0xAEB9C0));
+    /* info row: three equal columns - slice | slice range | time */
+    char b[96], k[8], k2[8], t1[16], t2[16];
+    int cw = WW / 3;
+    snprintf(b, sizeof(b), "Slice %02d of %02d   %s", cs + 1, n, key_name(DSFL_ROOT_KEY + cs, k));
+    ui_text_box(s, F_SMALL, WX, IY, cw, 13, b, C_TEXT, AL_L);
+    if (n > 1) snprintf(b, sizeof(b), "%d slices   %s - %s", n, key_name(DSFL_ROOT_KEY, k), key_name(DSFL_ROOT_KEY + n - 1, k2));
+    else snprintf(b, sizeof(b), "No cuts yet");
+    ui_text_box(s, F_SMALL, WX + cw, IY, WW - 2 * cw, 13, b, HEXC(0xAEB9C0), AL_C);
     time_text(t1, sizeof(t1), s_cur);
     time_text(t2, sizeof(t2), l);
     snprintf(b, sizeof(b), "%s / %s s", t1, t2);
-    ui_text_box(s, F_SMALL, WX + WW - 150, iy, 150, 13, b, C_TEXT, AL_R);
+    ui_text_box(s, F_SMALL, WX + WW - cw, IY, cw, 13, b, C_TEXT, AL_R);
 
     /* waveform panel */
     gfx_fill(s, WX, WY, WW, WH, C_LCD);
@@ -331,6 +334,10 @@ void chop_draw(App *a, Surf *s)
         snprintf(b, sizeof(b), "%d", i + 1);
         ui_text_box(s, F_SMALL, WX + x0 + 3, WY + 2, 16, 12, b, i == cs ? HEXC(0xFFC27A) : HEXC(0x8C989F), AL_L);
     }
+    if (s_zoom > 1) {
+        snprintf(b, sizeof(b), "x%d", s_zoom);
+        ui_text_box(s, F_SMALL, WX + WW - 31, WY + 2, 28, 12, b, HEXC(0xFFC27A), AL_R);
+    }
     /* playhead + cursor */
     uint32_t ph = playhead();
     if (s_playB && ph >= s_view && ph < s_view + sp) gfx_vline(s, WX + col_of(ph, s_view, sp), WY + 1, WH - 2, C_SEL_GREEN);
@@ -355,27 +362,34 @@ void chop_draw(App *a, Surf *s)
     }
     if (l) gfx_vline(s, WX + (int)((uint64_t)s_cur * (WW - 1) / l), OVY, OVH, HEXC(0xFFFFFF));
 
-    /* three shortcut buttons */
+    /* three mode buttons: same layout in each - key badge at a fixed inset, label centred on the button */
     static const char *const key[3] = { "\x12", "\x13", "\x1D" };
     char tb[24];
-    snprintf(tb, sizeof(tb), "Timed: %s", k_tname[s_timed]);
-    const char *lb[3] = { "Auto chop", tb, s_tillEnd ? "Play till end: on" : "Play till end: off" };
+    snprintf(tb, sizeof(tb), "Timed  %s", k_tname[s_timed]);
+    const char *lb[3] = { "Auto chop", tb, s_tillEnd ? "Till end  on" : "Till end  off" };
     for (int i = 0; i < 3; i++) {
         int bx = i == 2 ? WX + WW - BW : WX + i * (BW + BG);
         ui_btn(s, bx, BY, BW, BH, "", 0, 0);
-        /* key badge + label centred together as one group, so all three buttons balance the same way */
-        int gl, gr, ll, lr;
+        int gl, gr;
         ui_ink(F_SMALL, key[i], &gl, &gr);
-        ui_ink(F_SMALL, lb[i], &ll, &lr);
-        int gw = gr - gl, lw = lr - ll, gx = bx + (BW - (gw + 5 + lw)) / 2;
-        ui_text(s, F_SMALL, gx - gl, BY + 2, gr + 1, key[i], C_TEXT);
-        ui_text(s, F_SMALL, gx + gw + 5 - ll, BY + 2, lr + 1, lb[i], i == 2 && s_tillEnd ? HEXC(0xFFC27A) : C_TEXT);
+        ui_text(s, F_SMALL, bx + 5 - gl, BY + 2, gr + 1, key[i], C_TEXT);
+        ui_text_box(s, F_SMALL, bx, BY, BW, BH, lb[i], i == 2 && s_tillEnd ? HEXC(0xFFC27A) : C_TEXT, AL_C);
     }
 
-    char k2[8];
-    if (n > 1) snprintf(b, sizeof(b), "%d slices on %s - %s      \x1E jump      \x13+\x1F move cut", n, key_name(DSFL_ROOT_KEY, k), key_name(DSFL_ROOT_KEY + n - 1, k2));
-    else snprintf(b, sizeof(b), "No cuts yet - move the cursor and press \x10");
-    ui_text_box(s, F_SMALL, WX, NOTE_Y, WW, 13, b, HEXC(0xAEB9C0), AL_C);
+    /* key map: 2 rows x 4 columns; badges right-aligned on one column so every label starts in line */
+    gfx_fill(s, WX, LGY, WW, LGH, HEXC(0x2E373C));
+    gfx_rect(s, WX, LGY, WW, LGH, C_LINE);
+    audit_panel(WX, LGY, WW, LGH, "chop keys");
+    static const char *const kk[8] = { "\x1F", "\x10", "\x12+\x10", "\x13+\x1F", "\x0E", "\x1E", "\x12+\x1E", "\x0F" };
+    static const char *const kl[8] = { "scrub", "cut", "remove cut", "move cut", "listen", "next slice", "zoom", "done" };
+    int colw = WW / 4, bcol = 38;
+    for (int i = 0; i < 8; i++) {
+        int cx = WX + (i % 4) * colw, cy = LGY + 4 + (i / 4) * 15;
+        int gl, gr;
+        ui_ink(F_SMALL, kk[i], &gl, &gr);
+        ui_text(s, F_SMALL, cx + bcol - gr, cy, gr + 1, kk[i], C_TEXT);
+        ui_text(s, F_SMALL, cx + bcol + 5, cy, colw - bcol - 8, kl[i], HEXC(0xC9D3D9));
+    }
 }
 
 void chop_input(App *a, In *in)

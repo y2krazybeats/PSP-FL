@@ -184,8 +184,8 @@ static void draw_hints(App *a, Surf *s)
         return;
     }
     if (a->overlay == OV_CHOP) {
-        static const char *const cp[] = { "\x1F""scrub", "\x0E""listen", "\x10""cut", "\x12+\x10""remove", "\x12+\x1E""zoom", "\x0F""done" };
-        ui_hints(s, cp, 6);
+        static const char *const cp[] = { "\x12""auto chop", "\x13""timed", "\x1D""till end", "\x0F""done" };
+        ui_hints(s, cp, 4);
         return;
     }
     if (a->overlay == OV_CHAN && chan_focus_slice(a)) {

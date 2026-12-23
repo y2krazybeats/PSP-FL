@@ -11,7 +11,7 @@
 #define CW_W 392
 static int s_cwh = 222;
 #define CW_H s_cwh
-#define CW_Y (27 + (222 - s_cwh) / 2)
+#define CW_Y (26 + (220 - s_cwh) / 2) /* leaves 4+ rows of window below the shadow, so no 1 px strip */
 #define CX0 (CW_X + 8)
 #define CXW (CW_W - 16)
 #define CY (CW_Y + TITLE_H + 1)

@@ -15,7 +15,7 @@
 #define WX 2
 #define WY (TB_H + 2)
 #define WW (GW - 4)
-#define WH (GH - HINT_H - TB_H - 4)
+#define WH (GH - HINT_H - WY) /* frame meets the hint bar: one edge, not two */
 #define HDR 30
 #define CT (WY + HDR + 2)
 #define KH 41
