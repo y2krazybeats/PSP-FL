@@ -183,6 +183,16 @@ static void draw_hints(App *a, Surf *s)
         else ui_hints(s, gc, 5);
         return;
     }
+    if (a->overlay == OV_CHOP) {
+        static const char *const cp[] = { "\x1F""seek", "\x1E""slice", "\x0E""listen", "\x10""cut", "\x12+\x10""remove", "\x0F""done" };
+        ui_hints(s, cp, 6);
+        return;
+    }
+    if (a->overlay == OV_CHAN && chan_focus_slice(a)) {
+        static const char *const cs[] = { "\x05""move", "\x0E""slice mode", "\x10""chop by hand", "\x0F""close" };
+        ui_hints(s, cs, 4);
+        return;
+    }
     if (a->overlay == OV_SETTINGS) {
         static const char *const st[] = { "\x1E""pick", "\x1F""change", "\x0E""next value", "\x0F""save & close" };
         ui_hints(s, st, 4);
@@ -316,6 +326,7 @@ static void draw_all(App *a)
     case OV_CONFIRM: confirm_draw(a, s); break;
     case OV_SAVEAS: saveas_draw(a, s); break;
     case OV_QUAD: quad_draw(a, s); break;
+    case OV_CHOP: chop_draw(a, s); break;
     case OV_SHARE: share_draw(a, s); break;
     default: break;
     }
@@ -477,6 +488,7 @@ static void handle(App *a, In *in)
     case OV_CONFIRM: confirm_input(a, in); return;
     case OV_SAVEAS: saveas_input(a, in); return;
     case OV_QUAD: quad_input(a, in); return;
+    case OV_CHOP: chop_input(a, in); return;
     case OV_SHARE: share_input(a, in); return;
     default: break;
     }

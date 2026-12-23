@@ -28,6 +28,9 @@ WavResult wav_load(const char *path, uint32_t maxBytes, WavSample *out);
 
 const char *wav_error_str(WavResult r);
 
+/* Load at 1/d of the sample rate (at least); 1 = normal. Used to fit very long samples. */
+void wav_set_min_decim(int d);
+
 uint32_t wav_cycle_len(const char *path);
 
 #endif

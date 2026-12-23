@@ -1,0 +1,49 @@
+wait 10
+tap select
+wait 4
+tap x
+wait 6
+tap x
+wait 20
+tap l
+wait 5
+tap down
+wait 15
+tap x
+wait 15
+tap r
+wait 6
+tap tri
+wait 6
+tap down
+tap down
+wait 4
+shot c00_chan
+tap tri
+wait 10
+shot c01_open
+hold right 60
+wait 4
+shot c02_moved
+tap tri
+wait 6
+shot c03_cut
+hold right 40
+tap tri
+wait 6
+hold l up 2
+wait 6
+shot c04_zoom
+hold l tri 2
+wait 6
+shot c05_removed
+tap l
+wait 10
+shot c06_auto
+tap r
+wait 10
+shot c07_even
+tap o
+wait 6
+shot c08_back
+quit

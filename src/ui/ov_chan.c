@@ -104,7 +104,8 @@ static int build(App *a, Cell *c)
         c[n].x = (int16_t)CX0, c[n].y = (int16_t)(CY + 128), c[n].w = (int16_t)w, c[n].h = 16;
         if (ch->type == CH_SLICER) {
             int m = s_sliceMode[a->sel];
-            snprintf(c[n].val, sizeof(c[n].val), m ? "%d even slices" : "%d slices (auto)", ch->nSlices);
+            if (m == 5) snprintf(c[n].val, sizeof(c[n].val), "%d slices (chopped)", ch->nSlices);
+            else snprintf(c[n].val, sizeof(c[n].val), m ? "%d even slices" : "%d slices (auto)", ch->nSlices);
         } else snprintf(c[n].val, sizeof(c[n].val), "off");
         n++;
         c[n].kind = CK_WIDE, c[n].id = K_REV, c[n].label = "Reverse";
@@ -233,10 +234,27 @@ static void set(App *a, int id, int v)
     app_unlock();
 }
 
+void chan_mark_custom(int ch)
+{
+    if (ch >= 0 && ch < DSFL_CHANNELS) s_sliceMode[ch] = 5;
+}
+
+int chan_focus_slice(App *a)
+{
+    Cell c[32];
+    int n = build(a, c);
+    return a->chSel >= 0 && a->chSel < n && c[a->chSel].id == K_SLICE;
+}
+
 void chan_input(App *a, In *in)
 {
     Cell c[32];
     int n = build(a, c);
+    if ((in->down & BT_TRI) && a->chSel >= 0 && a->chSel < n && c[a->chSel].id == K_SLICE) {
+        if (!audio_frames(a->sel)) app_status(a, "Load a sample first");
+        else chop_open(a);
+        return;
+    }
     if (in->down & (BT_CIR | BT_TRI)) {
         a->overlay = OV_NONE;
         return;

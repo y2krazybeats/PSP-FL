@@ -58,7 +58,9 @@ static int rd_at(FILE *f, long pos, uint8_t *dst, uint32_t n)
 static const int16_t k_msCoef[7][2] = { { 256, 0 }, { 512, -256 }, { 0, 0 }, { 192, 64 }, { 240, 0 }, { 460, -208 }, { 392, -232 } };
 static const int16_t k_msAdapt[16] = { 230, 230, 230, 230, 307, 409, 512, 614, 768, 614, 512, 409, 307, 230, 230, 230 };
 
-#define OGG_MAX (8u * 1024 * 1024)
+#define OGG_MAX (24u * 1024 * 1024) /* compressed size: about 10 min of 320k MP3 */
+static uint32_t s_minDecim = 1;
+void wav_set_min_decim(int d) { s_minDecim = d < 1 ? 1 : (uint32_t)d; }
 
 static uint8_t *read_range(FILE *f, uint32_t off, uint32_t len)
 {
@@ -95,6 +97,7 @@ static WavResult find_ogg(FILE *f, WavInfo *wi)
             wi->rate = rate;
             wi->decim = 1;
             while (wi->rate / wi->decim > 48000) wi->decim *= 2;
+            wi->decim *= s_minDecim;
             wi->vFrames = fr / wi->decim;
             return wi->vFrames ? WAV_OK : WAV_ERR_EMPTY;
         }
@@ -117,6 +120,7 @@ static WavResult find_mp3(FILE *f, WavInfo *wi)
     wi->rate = rate;
     wi->decim = 1;
     while (wi->rate / wi->decim > 48000) wi->decim *= 2;
+    wi->decim *= s_minDecim;
     wi->vFrames = fr / wi->decim;
     return wi->vFrames ? WAV_OK : WAV_ERR_EMPTY;
 }
@@ -246,6 +250,7 @@ static WavResult parse_header(FILE *f, WavInfo *wi)
 
     wi->decim = 1;
     while (wi->rate / wi->decim > 48000) wi->decim *= 2;
+    wi->decim *= s_minDecim;
     if (wi->dataSize / wi->blockAlign / wi->decim == 0) return WAV_ERR_EMPTY;
     return WAV_OK;
 }

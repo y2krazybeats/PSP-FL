@@ -74,6 +74,8 @@ static int s_packCount;
 static int16_t *s_chime;
 static uint32_t s_chimeFrames;
 static uint32_t s_used, s_budget, s_perSampleMax;
+static int s_halfRate;
+int audio_last_half_rate(void) { return s_halfRate; }
 
 static volatile uint32_t s_cpuAcc, s_cpuBudget;
 static int s_cpuSmooth;
@@ -785,8 +787,8 @@ void audio_init(Project *p, Transport *t)
     s_tr = t;
     s_rate = isDSiMode() ? RATE_DSI : RATE_DS;
     if (isDSiMode()) {
-        s_budget = 24u * 1024 * 1024;
-        s_perSampleMax = 8u * 1024 * 1024;
+        s_budget = plat_sample_budget();
+        s_perSampleMax = s_budget; /* one sample can use all of it: minutes long on Slim / Vita */
     } else {
         s_budget = 2u * 1024 * 1024 + 512u * 1024;
         s_perSampleMax = 1u * 1024 * 1024;
@@ -1009,9 +1011,18 @@ int audio_load_wav(int ch, const char *path, char *err, int errLen)
     uint32_t freed = s->owned ? s->bytes : 0;
     uint32_t avail = s_budget - (s_used - freed);
     uint32_t limit = avail < s_perSampleMax ? avail : s_perSampleMax;
+    s_halfRate = 0;
     if (need > limit) {
-        snprintf(err, errLen, "%luK > %luK max", (unsigned long)(need / 1024), (unsigned long)(limit / 1024));
-        return 0;
+        /* too long for the memory left: try it at half the sample rate (twice the length fits) */
+        wav_set_min_decim(2);
+        uint32_t need2 = 0;
+        if (wav_probe(path, &need2, &rate) == WAV_OK && need2 <= limit) s_halfRate = 1;
+        else {
+            wav_set_min_decim(1);
+            unsigned long secs = rate ? (unsigned long)(limit / 2 / rate) : 0;
+            snprintf(err, errLen, "Too long - about %lu:%02lu fits in the memory left", secs / 60, secs % 60);
+            return 0;
+        }
     }
     app_lock();
     mixer_set_sample(&s_mix, ch, NULL, 0, 0);
@@ -1026,6 +1037,7 @@ int audio_load_wav(int ch, const char *path, char *err, int errLen)
 
     WavSample w;
     r = wav_load(path, limit, &w);
+    wav_set_min_decim(1);
     if (r != WAV_OK) {
         snprintf(err, errLen, "%s", wav_error_str(r));
         audio_use_builtin(ch);
@@ -1120,4 +1132,63 @@ int audio_export_proj(const Project *src, int solo, const char *path, void (*cb)
 int audio_export(const char *path, int songMode, void (*cb)(int, void *), void *user, char *err, int errLen)
 {
     return export_wav(s_proj, &s_mix, path, songMode, cb, user, err, errLen);
+}
+
+/* ---- Slyce-X chop editor support (positions here are in the channel's playback frames) ---- */
+uint32_t audio_chop_len(int ch) { return ch >= 0 && ch < DSFL_CHANNELS && s_mix.slot[ch].data ? s_mix.slot[ch].frames : 0; }
+uint32_t audio_chop_rate(int ch) { return ch >= 0 && ch < DSFL_CHANNELS ? s_mix.slot[ch].rate : 0; }
+
+/* slice[] in the project is stored in source frames; convert both ways */
+static uint32_t chop_sf(int ch)
+{
+    uint32_t sf = s_slot[ch].srcFrames ? s_slot[ch].srcFrames : s_mix.slot[ch].frames;
+    return sf ? sf : 1;
+}
+uint32_t audio_chop_to_play(int ch, uint32_t src) { return (uint32_t)((uint64_t)src * audio_chop_len(ch) / chop_sf(ch)); }
+uint32_t audio_chop_to_src(int ch, uint32_t pos)
+{
+    uint32_t len = audio_chop_len(ch);
+    return len ? (uint32_t)((uint64_t)pos * chop_sf(ch) / len) : 0;
+}
+
+/* min / max per column for frames [a, b), reading at most ~96 frames per column so long
+   samples stay quick */
+void audio_chop_peaks(int ch, uint32_t a, uint32_t b, int cols, int8_t *lo, int8_t *hi)
+{
+    const int16_t *d = ch >= 0 && ch < DSFL_CHANNELS ? s_mix.slot[ch].data : NULL;
+    uint32_t len = audio_chop_len(ch);
+    for (int i = 0; i < cols; i++) {
+        uint32_t s0 = a + (uint32_t)((uint64_t)(b - a) * (uint32_t)i / (uint32_t)cols);
+        uint32_t s1 = a + (uint32_t)((uint64_t)(b - a) * (uint32_t)(i + 1) / (uint32_t)cols);
+        if (s1 <= s0) s1 = s0 + 1;
+        int mn = 0, mx = 0;
+        if (d && s0 < len) {
+            if (s1 > len) s1 = len;
+            uint32_t step = (s1 - s0) / 96 + 1;
+            for (uint32_t k = s0; k < s1; k += step) {
+                int v = d[k] >> 8;
+                if (v < mn) mn = v;
+                if (v > mx) mx = v;
+            }
+        }
+        lo[i] = (int8_t)mn;
+        hi[i] = (int8_t)mx;
+    }
+}
+
+/* play frames [a, b) of the channel's sample through the preview voice (no copy) */
+void audio_chop_play(int ch, uint32_t a, uint32_t b)
+{
+    uint32_t len = audio_chop_len(ch);
+    app_lock();
+    mixer_set_sample(&s_mix, MIX_PREVIEW, NULL, 0, 0);
+    app_unlock();
+    if (s_prev.data) free(s_prev.data);
+    memset(&s_prev, 0, sizeof(s_prev));
+    if (!len || a >= len) return;
+    if (b > len || b <= a) b = len;
+    app_lock();
+    mixer_set_sample(&s_mix, MIX_PREVIEW, s_mix.slot[ch].data + a, b - a, s_mix.slot[ch].rate);
+    app_unlock();
+    mixer_preview(&s_mix, MIX_PREVIEW, 0);
 }

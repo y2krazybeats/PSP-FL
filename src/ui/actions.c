@@ -229,7 +229,11 @@ int act_load_sample(App *a, int ch, const char *path)
     if (audio_load_wav(ch, path, err, sizeof(err))) {
         snprintf(c->samplePath, DSFL_PATH_MAX, "%s", path);
         name_from_path(c->name, path);
-        app_status(a, c->name);
+        if (audio_last_half_rate()) {
+            char m[72];
+            snprintf(m, sizeof(m), "%.24s - long, loaded at half rate to fit", c->name);
+            app_status(a, m);
+        } else app_status(a, c->name);
         if (!a->tr.playing) audio_trigger(ch, 0);
         return 1;
     }

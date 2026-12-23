@@ -384,6 +384,22 @@ void plat_set_exe_path(const char *argv0)
 
 const char *plat_alt_root(void) { return NULL; }
 int plat_has_touch(void) { return 0; }
+/* PSP-1000 has about 24 MB for the app, Slim/3000/Go about 52 MB. Find the biggest block we can
+   get right now and keep 6 MB back for everything that isn't a sample. */
+uint32_t plat_sample_budget(void)
+{
+    uint32_t lo = 0, hi = 64u << 20;
+    while (hi - lo > (256u << 10)) {
+        uint32_t mid = lo + (hi - lo) / 2;
+        void *p = malloc(mid);
+        if (p) {
+            free(p);
+            lo = mid;
+        } else hi = mid;
+    }
+    uint32_t keep = 6u << 20;
+    return lo > keep + (4u << 20) ? lo - keep : (4u << 20);
+}
 const char *plat_root(void)
 {
 #ifdef PFL_FAKE_ROOT

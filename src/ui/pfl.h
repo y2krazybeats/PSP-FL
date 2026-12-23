@@ -20,7 +20,7 @@ typedef struct {
     int tDown, tUp, tHeld, tx, ty, tsx, tsy, tMoved, tDouble;
 } In;
 
-enum { OV_NONE = 0, OV_CHAN, OV_MENU, OV_FILES, OV_KB, OV_SYRUM, OV_HELP, OV_CHORD, OV_GB, OV_SETTINGS, OV_THEME, OV_PATMENU, OV_COLOUR, OV_USB, OV_AUTOTGT, OV_AUTO, OV_CONFIRM, OV_SAVEAS, OV_QUAD, OV_SHARE };
+enum { OV_NONE = 0, OV_CHAN, OV_MENU, OV_FILES, OV_KB, OV_SYRUM, OV_HELP, OV_CHORD, OV_GB, OV_SETTINGS, OV_THEME, OV_PATMENU, OV_COLOUR, OV_USB, OV_AUTOTGT, OV_AUTO, OV_CONFIRM, OV_SAVEAS, OV_QUAD, OV_SHARE, OV_CHOP };
 enum { P_NEW = 0, P_OPEN, P_MIDI, P_OPENFILE };
 enum { COL_CHANNEL = 0, COL_PATTERN, COL_TRACK };
 
@@ -208,6 +208,12 @@ void br_prepare(void);
 
 void chan_draw(App *a, Surf *s);
 void chan_input(App *a, In *in);
+int chan_focus_slice(App *a);
+void chan_mark_custom(int ch);
+void chop_open(App *a);
+void chop_draw(App *a, Surf *s);
+void chop_input(App *a, In *in);
+int chop_touch(App *a, In *in);
 void menu_draw(App *a, Surf *s);
 void settings_open(App *a);
 void settings_draw(App *a, Surf *s);

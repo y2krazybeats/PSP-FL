@@ -16,8 +16,11 @@ int chop_detect(const int16_t *d, uint32_t frames, uint32_t rate, int max, uint3
     if (max < 1) return 0;
     out[0] = 0;
     if (!d || frames < CHOP_WIN * 4) return 1;
-    uint32_t nw = frames / CHOP_WIN;
+    /* windows of at least 10 ms: shorter ones see a low note's own wobble as new hits */
+    uint32_t wmin = rate / 100 > CHOP_WIN ? rate / 100 : CHOP_WIN;
+    uint32_t nw = frames / wmin;
     if (nw > CHOP_MAXW) nw = CHOP_MAXW;
+    if (nw < 4) return 1;
     uint32_t win = frames / nw;
     static uint32_t e[CHOP_MAXW];
     static int32_t flux[CHOP_MAXW];
@@ -30,7 +33,14 @@ int chop_detect(const int16_t *d, uint32_t frames, uint32_t rate, int max, uint3
         if (e[w] > peak) peak = e[w];
     }
     for (uint32_t w = 0; w < nw; w++) {
-        uint32_t prev = w >= 2 ? (e[w - 1] + e[w - 2]) / 2 : (w ? e[w - 1] : 0);
+        /* a hit has to jump well above the loudest of the last ~30 ms, not just their average */
+        uint32_t prev = 0, sum = 0, cnt = 0;
+        for (uint32_t k = w >= 3 ? w - 3 : 0; k < w; k++) {
+            sum += e[k], cnt++;
+            if (e[k] > prev) prev = e[k];
+        }
+        /* between the recent average and the recent peak */
+        if (cnt) prev = (prev + sum / cnt) / 2;
         int32_t r = (int32_t)e[w] - (int32_t)(prev + prev / 2);
         flux[w] = (e[w] > peak / 12 && r > (int32_t)(peak / 16)) ? r : 0;
     }

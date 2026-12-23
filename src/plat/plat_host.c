@@ -228,6 +228,7 @@ const char *plat_root(void)
 }
 const char *plat_alt_root(void) { return getenv("PSPFL_ALT"); }
 int plat_has_touch(void) { return 1; }
+uint32_t plat_sample_budget(void) { const char *e = getenv("PSPFL_BUDGET_MB"); return (e ? (uint32_t)atoi(e) : 128u) * 1024 * 1024; }
 
 void plat_set_deadzone(int d) { (void)d; }
 

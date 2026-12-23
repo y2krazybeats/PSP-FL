@@ -188,6 +188,8 @@ void plat_audio_close(void)
 
 const char *plat_root(void) { return "ux0:data/PSPFL"; }
 int plat_has_touch(void) { return 1; }
+/* 160 MB heap: leave room for the app, Gross Beef buffers and the UI */
+uint32_t plat_sample_budget(void) { return 120u * 1024 * 1024; }
 const char *plat_alt_root(void)
 {
     /* The PSP version inside Adrenaline: use its kits, samples and songs too. */

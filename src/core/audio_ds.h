@@ -54,6 +54,16 @@ int audio_is_custom(int ch);
 const char *audio_label(int ch);
 uint32_t audio_frames(int ch);
 uint32_t audio_slice_frames(int ch);
+/* 1 if the last audio_load_wav had to load at half rate to fit in memory */
+int audio_last_half_rate(void);
+
+/* Slyce-X chop editor */
+uint32_t audio_chop_len(int ch);
+uint32_t audio_chop_rate(int ch);
+uint32_t audio_chop_to_play(int ch, uint32_t src);
+uint32_t audio_chop_to_src(int ch, uint32_t pos);
+void audio_chop_peaks(int ch, uint32_t a, uint32_t b, int cols, int8_t *lo, int8_t *hi);
+void audio_chop_play(int ch, uint32_t a, uint32_t b);
 uint32_t audio_sample_rate(int ch);
 const int8_t *audio_wave(int ch);
 

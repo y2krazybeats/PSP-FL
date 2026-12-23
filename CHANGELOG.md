@@ -2,6 +2,25 @@
 
 ## v1.2.0 (in progress)
 
+**Slyce-X: chop by hand**
+- In the channel settings, highlight Slyce-X and press △ to open the chop editor: a big waveform
+  of the whole sample with a cursor.
+- ←→ (or the stick) moves the cursor, ✕ plays from it, △ cuts there, L + △ removes the cut,
+  ↑↓ jumps from slice to slice (and plays it), L + ↑↓ zooms in up to 64x for exact cuts.
+- L = auto chop at the hits, R = even slices (4 / 8 / 16 / 32 / 64), START = play till the end of
+  the sample or just the slice. Up to 64 slices; they play on C4 and up in the piano roll.
+- Vita: tap the waveform to move the cursor and hear it, double-tap to cut, tap the overview strip
+  to jump.
+- Auto chop is smarter on melodic samples: it listens over 10 ms instead of 6 ms, so a held bass
+  note no longer counts as dozens of hits (a 4-chord sample went from 45 slices to the 12 real
+  stabs). Drum loops chop the same as before.
+
+**Longer samples**
+- One sample can now use all the sample memory instead of 8 MB (about 1:35). That's several
+  minutes on a PSP Slim / 3000 / Go and on Vita. The PSP measures its free memory at start-up.
+- If a sample still doesn't fit, it loads at half the sample rate (twice as long fits) and says so.
+  If even that is too long, it tells you how much would fit.
+
 **Sounds**
 - MP3 files load now: .mp3, and MP3 saved inside a .wav. Mono, stereo, 22-48 kHz, any bitrate. The
   silence encoders add at the start is trimmed, so MP3 drum hits land on the beat and loops have no
