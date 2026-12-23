@@ -10,10 +10,17 @@ isn't affiliated with or endorsed by Image-Line.
 
 ## Download
 
-**[Download PSP-FL-v1.0.0.zip](https://github.com/y2krazybeats/PSP-FL/raw/main/builds/released/PSP-FL-v1.0.0.zip)** (also in the [`builds/released`](builds/released) folder).
+Get the latest version from the **[Releases page](https://github.com/y2krazybeats/PSP-FL/releases/latest)**:
 
-Inside is a `PSP` folder that goes on your Memory Stick (the app, three drum kits, the General MIDI
-sounds and empty folders for your own stuff) and a `HOW TO INSTALL.txt` with the same steps as below.
+| You have | Download |
+|---|---|
+| PSP, first time | [`PSP-FL-v1.1.0-PSP.zip`](https://github.com/y2krazybeats/PSP-FL/releases/download/v1.1.0/PSP-FL-v1.1.0-PSP.zip) |
+| PSP, updating | [`PSP-FL-v1.1.0-PSP-update.zip`](https://github.com/y2krazybeats/PSP-FL/releases/download/v1.1.0/PSP-FL-v1.1.0-PSP-update.zip) (just the app, keeps your songs and kits) |
+| PS Vita | [`PSP-FL-v1.1.0-PSVita.vpk`](https://github.com/y2krazybeats/PSP-FL/releases/download/v1.1.0/PSP-FL-v1.1.0-PSVita.vpk) |
+
+The full PSP zip has a `PSP` folder that goes on your Memory Stick (the app, three drum kits, the
+General MIDI sounds and empty folders for your own stuff) and a `HOW TO INSTALL.txt` with the same
+steps as below.
 
 ## Install
 
@@ -25,14 +32,19 @@ yet, [the PSP guide on cfw.guide](https://psp.cfw.guide/) walks you through it. 
 40 MB free on the Memory Stick. The General MIDI bank is a lot of small files, so it takes more
 space than you'd expect. Leave room for your own sounds too.
 
-1. Unzip `PSP-FL-v1.0.0.zip`.
+1. Unzip `PSP-FL-v1.1.0-PSP.zip`.
 2. Connect the PSP to your PC (Settings > USB Connection) or put the Memory Stick in a card reader.
 3. Copy the `PSP` folder to the top of the Memory Stick. If it asks, merge it with the `PSP` folder
    that's already there. PSP-FL ends up in `PSP/GAME/PSPFL`.
 4. On the PSP, go to Game > Memory Stick and start PSP-FL.
 
-Updating is the same thing: copy the new `PSP` folder over the old one. Your songs, samples and kits
-don't get touched.
+Updating: copy `EBOOT.PBP` from the update zip into `PSP/GAME/PSPFL` and replace the old one. That's
+the only file it changes, so your songs, samples and kits don't get touched. Copying the full zip's
+`PSP` folder over the old one works too.
+
+On PS Vita: copy the .vpk to `ux0:` and install it with VitaShell, then open PSP-FL from the home
+screen. Your stuff lives in `ux0:data/PSPFL`, and the app also reads the kits, samples and songs of
+the PSP version inside Adrenaline, so there's nothing to copy.
 
 ## Where it runs
 
@@ -42,7 +54,7 @@ don't get touched.
 | PSP-3000, PSP Go, PSP Street | Should work. Not tested yet. |
 | PSP-1000 | Works, reported by a user. It has half the memory of later models, so very big projects or sample sets may hit the limit sooner. |
 | PS Vita (Adrenaline) | Works on the PS Vita 2000 (Slim), reported by a user. |
-| PS Vita (native .vpk, beta) | Full-screen 960x544, touch screen to tap and drag, rear touch works as L (left half) and R (right half). Not tested on hardware yet. |
+| PS Vita (native .vpk, beta) | Full-screen 960x544, touch screen to tap and drag, rear touch works as L (left half) and R (right half) - Settings > Touch turns front or back on/off. Reads your Adrenaline PSP-FL folder too. |
 | PPSSPP | Runs, including on Android handhelds (reported by a user on a dual-screen Android handheld). Good for trying it out before you copy it to a PSP. |
 | Nintendo Switch (PPSSPP) | Works on a Switch with Atmosphere, found by [@rximooo](https://www.instagram.com/rximooo/). Steps in [docs/INSTALL.md](docs/INSTALL.md#nintendo-switch-ppsspp). |
 
@@ -192,7 +204,7 @@ That gives you `EBOOT.PBP`. With Docker:
 docker run --rm -v "$PWD":/work -w /work pspdev/pspdev make
 ```
 
-To package the release zip: `bash tools/package.sh v1.0.0`.
+To package the release zip: `bash tools/package.sh v1.1.0`.
 
 The PC simulator runs the real app against fake PSP hardware, plays a button script and saves a
 picture of every screen, then checks them for text spilling out, things off screen and overlapping
