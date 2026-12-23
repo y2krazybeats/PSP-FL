@@ -226,6 +226,7 @@ int roll_sel_count(App *a);
 void roll_sel_clear(App *a);
 int pl_sel_count(App *a);
 void gb_open(App *a);
+void gb_open_track(App *a, int trk);
 void gb_draw(App *a, Surf *s);
 void gb_input(App *a, In *in);
 int gb_zone(void);

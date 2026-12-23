@@ -241,6 +241,23 @@ uint32_t project_serialize(const Project *p, uint8_t *buf, uint32_t cap)
     chunk_end(&w, c);
 
     {
+        int any = 0;
+        for (int i = 1; i <= DSFL_MIX_INSERTS; i++) {
+            const GBSet *g = &p->insGb[i];
+            if (g->on || g->timeSlot || g->volSlot || g->mix != 100 || g->smooth != 20) any = 1;
+        }
+        if (any) {
+            c = chunk_begin(&w, "GBIN");
+            w8(&w, DSFL_MIX_INSERTS + 1);
+            for (int i = 0; i <= DSFL_MIX_INSERTS; i++) {
+                const GBSet *g = &p->insGb[i];
+                w8(&w, g->on), w8(&w, g->mix), w8(&w, g->timeSlot), w8(&w, g->volSlot), w8(&w, g->smooth);
+            }
+            chunk_end(&w, c);
+        }
+    }
+
+    {
         const GrossBeat *g = &p->gb;
         int edits = 0, lane = 0;
         for (int i = 0; i < GB_EDITS; i++) edits += g->edit[i].used;
@@ -498,6 +515,17 @@ static ProjectResult load_v3(Project *out, const uint8_t *b, uint32_t n)
                     engine_clip_place(t, &k, tr, bar, -1);
                 } else if (fl & CLIP_AUDIO) engine_clip_add_audio(t, tr, bar, pat, cl);
                 else engine_clip_add(t, tr, bar, pat);
+            }
+        } else if (!memcmp(id, "GBIN", 4)) {
+            int nm = r8(&c);
+            for (int i = 0; i < nm && !c.bad; i++) {
+                uint8_t on = r8(&c), mix = r8(&c), ts = r8(&c), vs = r8(&c), sm = r8(&c);
+                if (i >= 1 && i <= DSFL_MIX_INSERTS) {
+                    GBSet *g = &t->insGb[i];
+                    g->on = on != 0, g->mix = (uint8_t)clampi(mix, 0, 100);
+                    g->timeSlot = (uint8_t)clampi(ts, 0, GB_SLOTS - 1), g->volSlot = (uint8_t)clampi(vs, 0, GB_SLOTS - 1);
+                    g->smooth = (uint8_t)clampi(sm, 0, 100);
+                }
             }
         } else if (!memcmp(id, "FX01", 4)) {
             int nc = r8(&c);

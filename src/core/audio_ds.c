@@ -137,6 +137,16 @@ void audio_gb_prepare(void)
     app_unlock();
 }
 
+float audio_gb_ins_pos(int track) { return mixer_gb_ins_pos(&s_mix, track); }
+
+int audio_gb_prepare_insert(const Project *p, int track)
+{
+    app_lock();
+    int r = mixer_gb_ins_slot(&s_mix, p, track, 1);
+    app_unlock();
+    return r >= 0;
+}
+
 static void make_wave(Slot *s)
 {
     s->hasWave = 0;

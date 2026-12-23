@@ -15,6 +15,8 @@
 
 #define MIX_ZONES 64
 
+#define MIX_GB_INS 4
+
 typedef struct {
     const int16_t *data;
     uint32_t frames;
@@ -159,6 +161,13 @@ typedef struct {
     ExtNote ext[MIX_EXT_NOTES];
     int16_t extBuf[MIX_CHUNK * 2];
 
+    struct {
+        int16_t *ring;
+        uint32_t len, w, filled;
+        float mix, gain, delay, xfOld, pos;
+        int xf, xfLen;
+        int8_t track;
+    } gbi[MIX_GB_INS];
     int32_t *gbRing;
     uint32_t gbLen, gbW, gbFilled;
     float gbMix, gbGain, gbDelay, gbXfOld;
@@ -169,6 +178,8 @@ typedef struct {
 void mixer_init(Mixer *m, uint32_t rate);
 void mixer_free(Mixer *m);
 int mixer_gb_alloc(Mixer *m);
+int mixer_gb_ins_slot(Mixer *m, const Project *p, int track, int alloc);
+float mixer_gb_ins_pos(Mixer *m, int track);
 void mixer_set_sample(Mixer *m, int ch, const int16_t *data, uint32_t frames, uint32_t rate);
 void mixer_set_zones(Mixer *m, int ch, const MixZone *z, int count);
 void mixer_set_clipper(Mixer *m, int threshPct, int postPct);

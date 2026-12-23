@@ -160,6 +160,7 @@ void mixer_init(Mixer *m, uint32_t rate)
     m->synthVoices = 4;
     m->metroLevel = 1;
     m->vibCh = -1;
+    for (int i = 0; i < MIX_GB_INS; i++) m->gbi[i].track = -1;
     m->vibInc = (uint32_t)(5.5 / rate * 4294967296.0);
     m->repeatCh = -1;
     m->xyCut = 175;
@@ -229,6 +230,127 @@ int mixer_gb_alloc(Mixer *m)
 }
 
 static int gb_wanted(const Project *p) { return p->gb.on || gb_lane_active(&p->gb); }
+
+/* Gross Beef on a mixer insert: up to MIX_GB_INS inserts at once, each with a 3 s 16-bit ring
+   (about 0.5 MB), so it stays light enough for a PSP. A slot whose insert switched Gross Beef off
+   is reused. */
+#define GB_INS_FRAMES(rate) ((uint32_t)(rate) * 3u + 1024u)
+int mixer_gb_ins_slot(Mixer *m, const Project *p, int track, int alloc)
+{
+    for (int i = 0; i < MIX_GB_INS; i++)
+        if (m->gbi[i].track == track && m->gbi[i].ring) return i;
+    if (!alloc) return -1;
+    int pick = -1;
+    for (int i = 0; i < MIX_GB_INS && pick < 0; i++)
+        if (m->gbi[i].track < 0) pick = i;
+    for (int i = 0; i < MIX_GB_INS && pick < 0; i++) {
+        int t = m->gbi[i].track;
+        if (t <= 0 || t > DSFL_MIX_INSERTS || !p->insGb[t].on) pick = i;
+    }
+    if (pick < 0) return -1;
+    if (!m->gbi[pick].ring) {
+        uint32_t len = GB_INS_FRAMES(m->rate);
+        int16_t *r = (int16_t *)calloc((size_t)len * 2, sizeof(int16_t));
+        if (!r) return -1;
+        m->gbi[pick].ring = r;
+        m->gbi[pick].len = len;
+    }
+    m->gbi[pick].track = (int8_t)track;
+    m->gbi[pick].w = m->gbi[pick].filled = 0;
+    m->gbi[pick].mix = 0, m->gbi[pick].gain = 1, m->gbi[pick].xf = 0;
+    return pick;
+}
+
+float mixer_gb_ins_pos(Mixer *m, int track)
+{
+    for (int i = 0; i < MIX_GB_INS; i++)
+        if (m->gbi[i].track == track) return m->gbi[i].pos;
+    return -1;
+}
+
+static inline int16_t gb_s16(int32_t v)
+{
+    v >>= 1;
+    return (int16_t)(v < -32768 ? -32768 : v > 32767 ? 32767 : v);
+}
+
+static void gb_insert(Mixer *m, const Project *p, const Transport *t, int track, int32_t *L, int32_t *R, uint32_t n)
+{
+    const GBSet *gs = &p->insGb[track];
+    int si = mixer_gb_ins_slot(m, p, track, 1);
+    if (si < 0) return;
+    __typeof__(m->gbi[0]) *g = &m->gbi[si];
+    const GrossBeat *bank = &p->gb;
+    float tickLen = (float)m->tickLenQ16 / 65536.0f;
+    float pos = (float)t->tick - (float)m->tickAccQ16 / 65536.0f / tickLen;
+    if (pos < 0) {
+        int len = p->songMode ? engine_song_bars(p) * DSFL_TICKS_PER_BAR
+                              : (p->pat[p->curPat].lenSteps ? p->pat[p->curPat].lenSteps : 16) * DSFL_TICKS_PER_STEP;
+        pos += (float)len;
+    }
+    float barSamples = tickLen * DSFL_TICKS_PER_BAR;
+    float smoothMs = 1.0f + gs->smooth * 0.4f;
+    g->xfLen = (int)(m->rate * smoothMs / 1000.0f);
+    float gCoef = 1.0f - expf(-1000.0f / (smoothMs * (float)m->rate)), mCoef = 1.0f - expf(-1000.0f / (5.0f * (float)m->rate));
+    GBSlot ts, vs;
+    gb_slot_get(bank, 0, gs->timeSlot, &ts);
+    int haveVol = gb_slot_get(bank, 1, gs->volSlot, &vs) || gs->volSlot;
+    float mixT = gs->mix / 100.0f, dStep = 0, gTarget = 1;
+    float lim = (float)(g->len - 64);
+    for (uint32_t i = 0; i < n; i++) {
+        if ((i & 7) == 0) {
+            float tk = pos + (float)i / tickLen;
+            int bar = (int)(tk / DSFL_TICKS_PER_BAR);
+            float beat = (tk - (float)bar * DSFL_TICKS_PER_BAR) / DSFL_TICKS_PER_BAR * 4.0f;
+            float beat2 = beat + 8.0f / tickLen / DSFL_TICKS_PER_BAR * 4.0f;
+            if (beat2 > 4.0f) beat2 = 4.0f;
+            g->pos = beat;
+            float d0 = (1.0f - gb_eval(&ts, beat)) * 2.0f * barSamples, d1 = (1.0f - gb_eval(&ts, beat2)) * 2.0f * barSamples;
+            d0 = d0 < 0 ? 0 : d0 > lim ? lim : d0;
+            d1 = d1 < 0 ? 0 : d1 > lim ? lim : d1;
+            if (fabsf(d0 - g->delay) > 1024.0f && g->filled && g->mix > 0.001f) {
+                g->xfOld = g->delay;
+                g->xf = g->xfLen;
+            }
+            g->delay = d0;
+            dStep = fabsf(d1 - d0) > 1024.0f ? 0 : (d1 - d0) / 8.0f;
+            gTarget = haveVol ? gb_eval(&vs, beat) : 1.0f;
+        } else
+            g->delay += dStep;
+        int16_t *rg = g->ring + 2 * g->w;
+        rg[0] = gb_s16(L[i]);
+        rg[1] = gb_s16(R[i]);
+        if (g->filled < g->len) g->filled++;
+        float wl = 0, wr = 0, d = g->delay;
+        if (d < (float)g->filled - 2) {
+            float rp = (float)g->w - d;
+            if (rp < 0) rp += (float)g->len;
+            uint32_t i0 = (uint32_t)rp, i1 = i0 + 1 >= g->len ? 0 : i0 + 1;
+            float fr = rp - (float)i0;
+            wl = 2.0f * (g->ring[2 * i0] + (g->ring[2 * i1] - g->ring[2 * i0]) * fr);
+            wr = 2.0f * (g->ring[2 * i0 + 1] + (g->ring[2 * i1 + 1] - g->ring[2 * i0 + 1]) * fr);
+        }
+        if (g->xf > 0) {
+            float a = (float)g->xf / (float)(g->xfLen ? g->xfLen : 1), ol = 0, orr = 0;
+            if (g->xfOld < (float)g->filled - 2) {
+                float rp = (float)g->w - g->xfOld;
+                if (rp < 0) rp += (float)g->len;
+                uint32_t i0 = (uint32_t)rp;
+                ol = 2.0f * g->ring[2 * i0];
+                orr = 2.0f * g->ring[2 * i0 + 1];
+            }
+            wl = wl * (1 - a) + ol * a;
+            wr = wr * (1 - a) + orr * a;
+            g->xf--;
+        }
+        g->gain += (gTarget - g->gain) * gCoef;
+        g->mix += (mixT - g->mix) * mCoef;
+        float mx = g->mix;
+        L[i] = (int32_t)((float)L[i] * (1 - mx) + wl * g->gain * mx);
+        R[i] = (int32_t)((float)R[i] * (1 - mx) + wr * g->gain * mx);
+        if (++g->w >= g->len) g->w = 0;
+    }
+}
 
 static void gb_master(Mixer *m, const Project *p, const Transport *t, int32_t *L, int32_t *R, uint32_t n)
 {
@@ -333,6 +455,11 @@ static void gb_master(Mixer *m, const Project *p, const Transport *t, int32_t *L
 
 void mixer_free(Mixer *m)
 {
+    for (int i = 0; i < MIX_GB_INS; i++) {
+        free(m->gbi[i].ring);
+        m->gbi[i].ring = NULL;
+        m->gbi[i].track = -1;
+    }
     free(m->gbRing);
     m->gbRing = NULL;
     free(m->dly[0]);
@@ -1465,6 +1592,12 @@ HOT void mixer_render(Mixer *m, const Project *p, Transport *t, int16_t *out, ui
         }
         m->activeVoices = (uint8_t)act;
 
+        int gbPlay = t->playing && !t->countIn;
+        if (gbPlay) {
+            for (int k = 1; k < MIX_TRACKS; k++)
+                if (p->insGb[k].on) busy |= 1u << k;
+        } else
+            for (int i = 0; i < MIX_GB_INS; i++) m->gbi[i].filled = 0, m->gbi[i].mix = 0;
         int anyRev = 0, anySend = 0;
         uint32_t tFx = 0, ducked = 0;
         for (int k = 0; k < MIX_TRACKS; k++) {
@@ -1537,6 +1670,7 @@ HOT void mixer_render(Mixer *m, const Project *p, Transport *t, int16_t *out, ui
                 duck_apply(m, mt, k, l, r, n, 1);
                 ducked |= 1u << k;
             }
+            if (p->insGb[k].on && gbPlay) gb_insert(m, p, t, k, l, r, n);
             int32_t gl = trkGL[k], gr = trkGR[k];
             int aud = engine_mix_audible(p, k);
             int32_t sg = aud ? mt->send : 0, rg = (aud && m->rbuf) ? mt->rev : 0;

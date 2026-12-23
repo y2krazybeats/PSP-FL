@@ -160,6 +160,7 @@ typedef struct {
     uint16_t notesIn[DSFL_PATTERNS][DSFL_CHANNELS];
     uint8_t syrum[DSFL_SYR_BYTES];
     GrossBeat gb;
+    GBSet insGb[DSFL_MIX_INSERTS + 1];
     uint8_t trackColor[DSFL_PL_TRACKS];
     char trackName[DSFL_PL_TRACKS][16];
     AutoClip autos[DSFL_AUTOS];

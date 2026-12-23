@@ -585,6 +585,426 @@ static void p_megawobble(SyrPatch *p)
     S(P_MASTER, 38);
 }
 
+
+/* ---- v1.1 bank: modelled on the folders of a big wavetable synth's factory library
+   (Bass, Lead, Pad, Pluck, Keys, Synth, Arp/Seq, FX) - all sounds are our own recipes ---- */
+static void mono(SyrPatch *p, int glide)
+{
+    S(P_POLY, 1);
+    S(P_LEGATO, 1);
+    S(P_GLIDE, glide);
+}
+static void b_808glide(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, 0, 1, 0, -1, 118);
+    osc(p, 1, T_BASIC, WT_FRAME(2), 1, 0, 0, 20);
+    S(P_F_ON, 0);
+    env1(p, 0, 104, 0, 66);
+    mono(p, 62);
+    dist(p, DM_TUBE, 58, 55);
+}
+static void b_808hard(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(1), 1, 0, -1, 118);
+    filt(p, FT_LP24, 92, 8);
+    env1(p, 0, 100, 0, 60);
+    mono(p, 48);
+    dist(p, DM_HARD, 84, 70);
+}
+static void b_808fold(SyrPatch *p)
+{
+    osc(p, 0, T_FOLD, 18, 1, 0, -1, 112);
+    filt(p, FT_LP24, 70, 12);
+    env2(p, 0, 70, 30, 60, 30);
+    env1(p, 0, 102, 0, 64);
+    mono(p, 56);
+    dist(p, DM_TUBE, 40, 40);
+}
+static void b_moog(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(4), 1, 0, -1, 110);
+    osc(p, 1, T_BASIC, WT_FRAME(6), 1, 0, -2, 70);
+    filt(p, FT_LP24, 40, 52);
+    env2(p, 0, 62, 10, 50, 42);
+    env1(p, 0, 80, 100, 40);
+    mono(p, 30);
+}
+static void b_rubber(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(6), 1, 0, -1, 106);
+    filt(p, FT_LP12, 38, 70);
+    env2(p, 0, 54, 0, 46, 52);
+    env1(p, 0, 74, 40, 36);
+    mono(p, 24);
+}
+static void b_talk(SyrPatch *p)
+{
+    osc(p, 0, T_FORMANT, 30, 2, 12, -1, 110);
+    lfo(p, 0, LS_TRI, 74, 110, LD_WTA);
+    filt(p, FT_BP12, 82, 40);
+    env1(p, 0, 80, 120, 30);
+    mono(p, 40);
+    dist(p, DM_TUBE, 50, 40);
+}
+static void b_fm(SyrPatch *p)
+{
+    osc(p, 0, T_MONSTER, 50, 2, 20, -1, 108);
+    osc(p, 1, T_BASIC, 0, 1, 0, -2, 80);
+    lfo(p, 0, LS_SAW, 74, 90, LD_WTA);
+    filt(p, FT_LP24, 78, 30);
+    env1(p, 0, 80, 120, 30);
+    mono(p, 20);
+    dist(p, DM_FOLD, 60, 45);
+}
+static void b_pluckbass(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(4), 2, 18, -1, 108);
+    filt(p, FT_LP24, 34, 30);
+    env2(p, 0, 50, 0, 40, 56);
+    env1(p, 0, 70, 0, 50);
+}
+static void l_super(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(4), 7, 52, 0, 104);
+    S(P_A_BLEND, 100);
+    osc(p, 1, T_BASIC, WT_FRAME(4), 3, 30, 1, 44);
+    filt(p, FT_LP12, 110, 10);
+    env1(p, 2, 90, 112, 58);
+    vib(p, 3, 80);
+    verb(p, 100, 32);
+    dly(p, 100, 40, 22);
+}
+static void l_square(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(6), 2, 14, 0, 104);
+    osc(p, 1, T_PWM, 90, 1, 0, -1, 50);
+    filt(p, FT_LP12, 96, 18);
+    env1(p, 0, 84, 108, 46);
+    vib(p, 5, 76);
+    mono(p, 46);
+    dly(p, 96, 38, 18);
+}
+static void l_whistle(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, 0, 1, 0, 1, 108);
+    osc(p, 1, T_BASIC, WT_FRAME(2), 1, 0, 2, 20);
+    S(P_F_ON, 0);
+    env1(p, 30, 80, 118, 58);
+    vib(p, 9, 88);
+    mono(p, 52);
+    verb(p, 104, 40);
+    dly(p, 104, 44, 24);
+}
+static void l_pluggnb(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(2), 1, 0, 0, 108);
+    osc(p, 1, T_BELL, 40, 1, 0, 1, 40);
+    filt(p, FT_LP12, 100, 8);
+    env1(p, 4, 88, 96, 60);
+    vib(p, 6, 84);
+    verb(p, 100, 38);
+    dly(p, 102, 42, 26);
+}
+static void l_porta(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(4), 3, 28, 0, 106);
+    filt(p, FT_LP24, 92, 34);
+    env2(p, 0, 70, 60, 60, 24);
+    env1(p, 0, 80, 116, 50);
+    mono(p, 70);
+    dist(p, DM_TUBE, 30, 25);
+    dly(p, 98, 36, 18);
+}
+static void l_screamer(SyrPatch *p)
+{
+    osc(p, 0, T_SYNC, 30, 3, 24, 0, 106);
+    lfo(p, 1, LS_SINE, 60, 80, LD_WTA);
+    filt(p, FT_LP12, 104, 30);
+    env1(p, 0, 80, 116, 44);
+    dist(p, DM_HARD, 60, 50);
+    mono(p, 40);
+    verb(p, 92, 24);
+}
+static void l_bitpiano(SyrPatch *p)
+{
+    osc(p, 0, T_8BIT, 20, 1, 0, 0, 104);
+    osc(p, 1, T_BITSTEP, 64, 1, 0, 1, 50);
+    S(P_F_ON, 0);
+    env1(p, 0, 80, 40, 56);
+    dly(p, 100, 46, 28);
+}
+static void d_warm(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(4), 5, 40, 0, 96);
+    osc(p, 1, T_PWM, 50, 3, 30, -1, 70);
+    lfo(p, 1, LS_TRI, 24, 60, LD_WTB);
+    filt(p, FT_LP24, 74, 16);
+    env2(p, 80, 100, 90, 90, 18);
+    env1(p, 76, 96, 116, 92);
+    verb(p, 112, 56);
+}
+static void d_glass(SyrPatch *p)
+{
+    osc(p, 0, T_BELL, 30, 4, 22, 0, 96);
+    osc(p, 1, T_BASIC, 0, 1, 0, 1, 40);
+    lfo(p, 0, LS_SINE, 18, 90, LD_WTA);
+    filt(p, FT_LP12, 104, 10);
+    env1(p, 70, 96, 110, 96);
+    verb(p, 118, 66);
+    dly(p, 110, 50, 24);
+}
+static void d_drone(SyrPatch *p)
+{
+    osc(p, 0, T_MONSTER, 20, 4, 36, -1, 96);
+    osc(p, 1, T_SWEEP, 40, 3, 28, 0, 70);
+    lfo(p, 0, LS_SINE, 8, 110, LD_WTAB);
+    lfo(p, 1, LS_TRI, 12, 50, LD_CUT);
+    filt(p, FT_LP24, 60, 30);
+    env1(p, 90, 100, 120, 100);
+    verb(p, 124, 70);
+}
+static void d_shimmer(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(3), 6, 44, 1, 92);
+    osc(p, 1, T_BELL, 70, 2, 18, 2, 50);
+    lfo(p, 0, LS_SINE, 28, 70, LD_WTB);
+    filt(p, FT_HP12, 46, 10);
+    env1(p, 80, 100, 112, 100);
+    verb(p, 126, 80);
+    dly(p, 112, 60, 34);
+}
+static void d_strings(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(4), 6, 38, 0, 96);
+    osc(p, 1, T_BASIC, WT_FRAME(4), 4, 30, -1, 64);
+    vib(p, 3, 90);
+    filt(p, FT_LP12, 88, 8);
+    env1(p, 66, 90, 112, 84);
+    verb(p, 114, 58);
+}
+static void d_vox(SyrPatch *p)
+{
+    osc(p, 0, T_FORMANT, 64, 5, 26, 0, 98);
+    lfo(p, 1, LS_SINE, 20, 90, LD_WTA);
+    filt(p, FT_LP12, 96, 12);
+    env1(p, 60, 90, 112, 88);
+    verb(p, 118, 64);
+}
+static void k_ep(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, 0, 1, 0, 0, 108);
+    osc(p, 1, T_BELL, 20, 1, 0, 1, 46);
+    S(P_F_ON, 0);
+    env1(p, 0, 92, 30, 70);
+    lfo(p, 1, LS_SINE, 70, 30, LD_LEVEL);
+    verb(p, 96, 34);
+}
+static void k_organ(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, 0, 1, 0, 0, 100);
+    osc(p, 1, T_BASIC, 0, 1, 0, 1, 76);
+    S(P_B_SEMI, 7);
+    lfo(p, 1, LS_SINE, 82, 30, LD_LEVEL);
+    S(P_F_ON, 0);
+    env1(p, 2, 80, 127, 30);
+    verb(p, 94, 32);
+}
+static void k_lofi(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(2), 2, 10, 0, 104);
+    osc(p, 1, T_BELL, 30, 1, 0, 1, 34);
+    filt(p, FT_LP12, 76, 8);
+    env1(p, 0, 90, 30, 66);
+    lfo(p, 0, LS_SINE, 40, 8, LD_PITCH);
+    dist(p, DM_CRUSH, 40, 40);
+    verb(p, 96, 40);
+}
+static void k_clav(SyrPatch *p)
+{
+    osc(p, 0, T_PWM, 100, 1, 0, 0, 104);
+    filt(p, FT_HP12, 40, 20);
+    env1(p, 0, 70, 20, 40);
+    dist(p, DM_TUBE, 30, 30);
+}
+static void pl_glass(SyrPatch *p)
+{
+    osc(p, 0, T_BELL, 80, 2, 12, 0, 104);
+    osc(p, 1, T_BASIC, 0, 1, 0, 1, 40);
+    filt(p, FT_LP12, 64, 20);
+    env2(p, 0, 60, 0, 50, 50);
+    env1(p, 0, 74, 0, 60);
+    verb(p, 104, 46);
+    dly(p, 100, 50, 30);
+}
+static void pl_harp(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(3), 1, 0, 0, 106);
+    filt(p, FT_LP12, 56, 16);
+    env2(p, 0, 64, 0, 58, 48);
+    env1(p, 0, 82, 0, 72);
+    verb(p, 110, 54);
+}
+static void pl_mallet(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, 0, 1, 0, 1, 106);
+    osc(p, 1, T_BELL, 50, 1, 0, 2, 50);
+    S(P_F_ON, 0);
+    env1(p, 0, 70, 0, 56);
+    verb(p, 96, 36);
+}
+static void pl_kalimba(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, 0, 1, 0, 1, 108);
+    osc(p, 1, T_BELL, 110, 1, 0, 2, 44);
+    S(P_F_ON, 0);
+    env1(p, 0, 66, 0, 50);
+    dly(p, 98, 40, 24);
+    verb(p, 96, 34);
+}
+static void pl_trap(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(4), 3, 20, 0, 104);
+    osc(p, 1, T_BASIC, WT_FRAME(6), 1, 0, 1, 40);
+    filt(p, FT_LP24, 52, 28);
+    env2(p, 0, 56, 0, 46, 50);
+    env1(p, 0, 68, 0, 50);
+    dly(p, 96, 44, 28);
+    verb(p, 96, 34);
+}
+static void pl_marimba(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(2), 1, 0, 0, 108);
+    osc(p, 1, T_BASIC, 0, 1, 0, 2, 40);
+    S(P_F_ON, 0);
+    env1(p, 0, 62, 0, 46);
+    verb(p, 92, 30);
+}
+static void s_hoover(SyrPatch *p)
+{
+    osc(p, 0, T_PWM, 30, 7, 60, 0, 100);
+    osc(p, 1, T_BASIC, WT_FRAME(4), 4, 40, -1, 70);
+    lfo(p, 1, LS_SINE, 40, 70, LD_WTA);
+    filt(p, FT_LP12, 100, 20);
+    env1(p, 0, 80, 116, 50);
+    mono(p, 60);
+    dist(p, DM_TUBE, 40, 30);
+}
+static void s_stab(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(4), 5, 40, 0, 104);
+    osc(p, 1, T_BASIC, WT_FRAME(6), 3, 30, -1, 60);
+    filt(p, FT_LP24, 62, 30);
+    env2(p, 0, 58, 0, 50, 50);
+    env1(p, 0, 70, 0, 50);
+    verb(p, 104, 44);
+}
+static void s_chords(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(4), 7, 46, 0, 100);
+    osc(p, 1, T_SWEEP, 60, 3, 24, 1, 50);
+    filt(p, FT_LP12, 84, 18);
+    env2(p, 0, 80, 50, 70, 30);
+    env1(p, 4, 86, 104, 70);
+    verb(p, 110, 50);
+    dly(p, 104, 44, 22);
+}
+static void a_pluck(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(5), 2, 16, 0, 104);
+    filt(p, FT_LP24, 50, 30);
+    env2(p, 0, 52, 0, 40, 54);
+    env1(p, 0, 64, 0, 44);
+    dly(p, 92, 56, 34);
+    verb(p, 96, 30);
+}
+static void a_gate(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(4), 5, 40, 0, 100);
+    lfo(p, 1, LS_SQUARE, 96, 127, LD_LEVEL);
+    filt(p, FT_LP12, 90, 20);
+    env1(p, 0, 80, 120, 50);
+    verb(p, 104, 40);
+}
+static void a_bits(SyrPatch *p)
+{
+    osc(p, 0, T_8BIT, 64, 1, 0, 0, 104);
+    lfo(p, 1, LS_SH, 100, 90, LD_WTA);
+    S(P_F_ON, 0);
+    env1(p, 0, 60, 0, 40);
+    dly(p, 92, 50, 30);
+}
+static void f_riser(SyrPatch *p)
+{
+    osc(p, 0, T_MONSTER, 0, 6, 60, 0, 96);
+    lfo(p, 0, LS_RAMP, 4, 127, LD_PITCH);
+    lfo(p, 1, LS_RAMP, 4, 127, LD_WTA);
+    filt(p, FT_HP12, 40, 30);
+    env1(p, 100, 100, 127, 80);
+    verb(p, 120, 60);
+}
+static void f_laser(SyrPatch *p)
+{
+    osc(p, 0, T_SYNC, 100, 1, 0, 1, 100);
+    lfo(p, 0, LS_SAW, 100, 127, LD_PITCH);
+    S(P_F_ON, 0);
+    env1(p, 0, 60, 0, 50);
+    dly(p, 90, 60, 36);
+}
+static void f_down(SyrPatch *p)
+{
+    osc(p, 0, T_SWEEP, 127, 5, 50, 0, 96);
+    lfo(p, 0, LS_SAW, 6, 127, LD_PITCH);
+    lfo(p, 1, LS_SAW, 6, 127, LD_WTA);
+    filt(p, FT_LP12, 100, 30);
+    env1(p, 0, 110, 0, 90);
+    verb(p, 122, 64);
+}
+static void e_musicbox(SyrPatch *p)
+{
+    osc(p, 0, T_BELL, 100, 1, 0, 1, 104);
+    osc(p, 1, T_BASIC, 0, 1, 0, 2, 50);
+    S(P_F_ON, 0);
+    env1(p, 0, 80, 0, 70);
+    verb(p, 108, 50);
+}
+static void e_tubular(SyrPatch *p)
+{
+    osc(p, 0, T_BELL, 40, 1, 0, 0, 104);
+    osc(p, 1, T_BELL, 90, 1, 0, 1, 50);
+    S(P_B_FINE, 8);
+    S(P_F_ON, 0);
+    env1(p, 0, 100, 0, 90);
+    verb(p, 116, 56);
+}
+static void e_ice(SyrPatch *p)
+{
+    osc(p, 0, T_BELL, 120, 3, 14, 1, 100);
+    lfo(p, 0, LS_TRI, 30, 40, LD_WTA);
+    filt(p, FT_HP12, 50, 10);
+    env1(p, 0, 86, 0, 80);
+    dly(p, 110, 56, 36);
+    verb(p, 118, 60);
+}
+static void r_synthbrass(SyrPatch *p)
+{
+    osc(p, 0, T_BASIC, WT_FRAME(4), 4, 30, 0, 104);
+    osc(p, 1, T_BASIC, WT_FRAME(4), 2, 14, -1, 70);
+    filt(p, FT_LP24, 58, 14);
+    env2(p, 30, 76, 60, 60, 40);
+    env1(p, 24, 80, 110, 56);
+    verb(p, 100, 34);
+}
+static void r_horns(SyrPatch *p)
+{
+    osc(p, 0, T_FORMANT, 100, 4, 20, 0, 100);
+    osc(p, 1, T_BASIC, WT_FRAME(4), 3, 16, 0, 60);
+    filt(p, FT_LP12, 66, 12);
+    env2(p, 34, 76, 70, 60, 34);
+    env1(p, 30, 80, 110, 58);
+    vib(p, 3, 96);
+    verb(p, 102, 40);
+}
+
 typedef struct {
     const char *name, *cat;
     void (*fn)(SyrPatch *);
@@ -592,45 +1012,90 @@ typedef struct {
 static const Def k_presets[] = {
     { "Supersaw Glo", "LEAD", p_supersaw },
     { "Rage Siren", "LEAD", p_ragesiren },
-    { "Festival Drop", "CHORD", p_drop },
-    { "Neuro Bass", "BASS", p_neuro },
-    { "Laser Pluck", "PLUCK", p_laser },
-    { "Rave Stab", "CHORD", p_ravestab },
     { "Scream Lead", "LEAD", p_scream },
-    { "Crystal Pad", "PAD", p_crystal },
     { "Bit Rage", "LEAD", p_bitrage },
-    { "Hard Growl", "BASS", p_hardgrowl },
-    { "Riddim Square", "BASS", p_riddim },
     { "Yoi Screech", "LEAD", p_yoi },
-    { "Mega Wobble", "BASS", p_megawobble },
     { "Munni Lead", "LEAD", p_munni },
     { "Rage Lead", "LEAD", p_rage },
     { "Glo Lead", "LEAD", p_glolead },
+    { "Hollow Flute", "LEAD", p_flute },
+    { "Hyper Lead", "LEAD", p_hyper },
+    { "Sync Lead", "LEAD", p_sync },
+    { "Digital Lead", "LEAD", p_digilead },
+    { "Bitstep Chip", "LEAD", p_chip },
+    { "Stadium Saw", "LEAD", l_super },
+    { "Square Lead", "LEAD", l_square },
+    { "Whistle", "LEAD", l_whistle },
+    { "Pluggnb Lead", "LEAD", l_pluggnb },
+    { "Porta Saw", "LEAD", l_porta },
+    { "Sync Screamer", "LEAD", l_screamer },
     { "Plugg Bell", "BELL", p_pluggbell },
     { "Glo Bell", "BELL", p_globell },
+    { "Music Box", "BELL", e_musicbox },
+    { "Tubular Bell", "BELL", e_tubular },
+    { "Ice Bell", "BELL", e_ice },
     { "Pluggnb Keys", "KEYS", p_pluggkeys },
+    { "Dark Keys", "KEYS", p_darkkeys },
+    { "Bit Piano", "KEYS", l_bitpiano },
+    { "Tine EP", "KEYS", k_ep },
+    { "Drawbar Organ", "KEYS", k_organ },
+    { "Lofi Keys", "KEYS", k_lofi },
+    { "Funk Clav", "KEYS", k_clav },
+    { "Laser Pluck", "PLUCK", p_laser },
+    { "Pluck Keys", "PLUCK", p_pluck },
+    { "Glass Pluck", "PLUCK", pl_glass },
+    { "Harp Pluck", "PLUCK", pl_harp },
+    { "Mallet", "PLUCK", pl_mallet },
+    { "Kalimba", "PLUCK", pl_kalimba },
+    { "Trap Pluck", "PLUCK", pl_trap },
+    { "Marimba", "PLUCK", pl_marimba },
+    { "Festival Drop", "CHORD", p_drop },
+    { "Rave Stab", "CHORD", p_ravestab },
     { "Future Chords", "CHORD", p_futurechords },
-    { "Brass Stab", "BRASS", p_brass },
-    { "Hollow Flute", "LEAD", p_flute },
-    { "Vocal Chop", "VOX", p_vocalchop },
+    { "Rave Chord Stab", "CHORD", s_stab },
+    { "Sweep Chords", "CHORD", s_chords },
+    { "Draw Me", "SYNTH", p_drawme },
+    { "Hoover", "SYNTH", s_hoover },
+    { "Crystal Pad", "PAD", p_crystal },
     { "Sad Pad", "PAD", p_sadpad },
     { "Vox Choir", "PAD", p_choir },
     { "Sweep Pad", "PAD", p_sweep },
     { "PWM Strings", "PAD", p_strings },
+    { "Warm Analog", "PAD", d_warm },
+    { "Glass Pad", "PAD", d_glass },
+    { "Dark Drone", "PAD", d_drone },
+    { "Shimmer", "PAD", d_shimmer },
+    { "Saw Strings", "PAD", d_strings },
+    { "Vocal Chop", "VOX", p_vocalchop },
+    { "Formant Pad", "VOX", d_vox },
+    { "Brass Stab", "BRASS", p_brass },
+    { "Synth Brass", "BRASS", r_synthbrass },
+    { "Horn Section", "BRASS", r_horns },
+    { "Neuro Bass", "BASS", p_neuro },
+    { "Hard Growl", "BASS", p_hardgrowl },
+    { "Riddim Square", "BASS", p_riddim },
+    { "Mega Wobble", "BASS", p_megawobble },
     { "Dubstep Growl", "BASS", p_growl },
     { "Acid Squelch", "BASS", p_acid },
     { "Reese Bass", "BASS", p_reese },
     { "Wobble", "BASS", p_wobble },
     { "Sub Glide", "BASS", p_sub },
     { "Fold Growl", "BASS", p_fold },
-    { "Hyper Lead", "LEAD", p_hyper },
-    { "Sync Lead", "LEAD", p_sync },
-    { "Digital Lead", "LEAD", p_digilead },
-    { "Bitstep Chip", "LEAD", p_chip },
+    { "808 Glide", "BASS", b_808glide },
+    { "808 Hard Clip", "BASS", b_808hard },
+    { "808 Fold", "BASS", b_808fold },
+    { "Ladder Low", "BASS", b_moog },
+    { "Rubber Square", "BASS", b_rubber },
+    { "Talk Bass", "BASS", b_talk },
+    { "FM Grit", "BASS", b_fm },
+    { "Pluck Bass", "BASS", b_pluckbass },
     { "Arp Blip", "ARP", p_blip },
-    { "Pluck Keys", "PLUCK", p_pluck },
-    { "Dark Keys", "KEYS", p_darkkeys },
-    { "Draw Me", "SYNTH", p_drawme },
+    { "Arp Pluck", "ARP", a_pluck },
+    { "Gated Saw", "SEQ", a_gate },
+    { "Random Bits", "SEQ", a_bits },
+    { "Monster Riser", "FX", f_riser },
+    { "Laser Zap", "FX", f_laser },
+    { "Downlifter", "FX", f_down },
     { "Init Saw", "INIT", p_init },
 };
 #define NPRE ((int)(sizeof(k_presets) / sizeof(k_presets[0])))

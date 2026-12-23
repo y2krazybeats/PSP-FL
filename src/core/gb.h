@@ -25,6 +25,11 @@ typedef struct {
     GBPoint pts[GB_EDIT_PTS];
 } GBEdit;
 
+/* Gross Beef settings for one mixer insert. Same first five bytes as GrossBeat, so the editor can use either. */
+typedef struct {
+    uint8_t on, mix, timeSlot, volSlot, smooth;
+} GBSet;
+
 typedef struct {
     uint8_t on, mix, timeSlot, volSlot, smooth;
     uint8_t lane[GB_LANE_BARS];

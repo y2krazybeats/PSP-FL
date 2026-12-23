@@ -101,6 +101,7 @@ void engine_default_project(Project *p)
         snprintf(p->mix[m].name, DSFL_NAME_MAX, "%s", k_mixNames[m]);
         p->mix[m].vol = 100;
     }
+    for (int m = 0; m <= DSFL_MIX_INSERTS; m++) p->insGb[m].mix = 100, p->insGb[m].smooth = 20;
     p->mix[1].send = 12;
     p->mix[3].rev = 30;
     p->mix[4].rev = 40;

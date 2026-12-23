@@ -46,17 +46,45 @@ static const int k_modes[] = { GBM_CURVE, GBM_HOLD, GBM_STAIRS, GBM_PULSE, GBM_W
 
 int gb_zone(void) { return s_zone; }
 
-void gb_open(App *a)
+static int s_trk;
+
+/* settings for the insert being edited: the master's live in GrossBeat (same first bytes) */
+static GBSet *gset(App *a) { return s_trk ? &a->proj.insGb[s_trk] : (GBSet *)(void *)&a->proj.gb; }
+
+static int gb_turn_on(App *a)
 {
-    s_zone = Z_LIST;
-    s_pt = 0;
-    s_listSel[0] = a->proj.gb.timeSlot;
-    s_listSel[1] = a->proj.gb.volSlot;
-    a->overlay = OV_GB;
-    audio_gb_prepare();
+    GBSet *S = gset(a);
+    if (S->on) return 1;
+    if (!s_trk) {
+        S->on = 1;
+        audio_gb_prepare();
+        return 1;
+    }
+    int used = 0;
+    for (int k = 1; k <= DSFL_MIX_INSERTS; k++) used += a->proj.insGb[k].on && k != s_trk;
+    if (used >= MIX_GB_INS || !audio_gb_prepare_insert(&a->proj, s_trk)) {
+        app_status(a, "Gross Beef runs on up to 4 inserts at once");
+        return 0;
+    }
+    S->on = 1;
+    return 1;
 }
 
-static int cur_slot(App *a) { return s_kind ? a->proj.gb.volSlot : a->proj.gb.timeSlot; }
+void gb_open_track(App *a, int trk)
+{
+    s_trk = trk < 0 || trk > DSFL_MIX_INSERTS ? 0 : trk;
+    s_zone = Z_LIST;
+    s_pt = 0;
+    s_listSel[0] = gset(a)->timeSlot;
+    s_listSel[1] = gset(a)->volSlot;
+    a->overlay = OV_GB;
+    if (!s_trk) audio_gb_prepare();
+    else if (gset(a)->on) audio_gb_prepare_insert(&a->proj, s_trk);
+}
+
+void gb_open(App *a) { gb_open_track(a, 0); }
+
+static int cur_slot(App *a) { return s_kind ? gset(a)->volSlot : gset(a)->timeSlot; }
 
 static int ex(float beat) { return ED_X + 1 + (int)(beat * (ED_W - 3) / 4.0f + 0.5f); }
 #define PL_T (ED_Y + 16)
@@ -78,7 +106,17 @@ static void draw_env(Surf *s, const GBSlot *sl, Col c, int bright)
 void gb_draw(App *a, Surf *s)
 {
     GrossBeat *g = &a->proj.gb;
-    ui_dialog(s, GW_X, GW_Y, GW_W, GW_H, "Gross Beef - Master");
+    GBSet *S = gset(a);
+    char title[48];
+    if (s_trk) {
+        char nm[12];
+        const char *n = a->proj.mix[s_trk].name;
+        if (!strncmp(n, "Insert", 6)) snprintf(nm, sizeof(nm), "%d", s_trk);
+        else snprintf(nm, sizeof(nm), "%d %.8s", s_trk, n);
+        snprintf(title, sizeof(title), "Gross Beef - Insert %s", nm);
+    } else
+        snprintf(title, sizeof(title), "Gross Beef - Master");
+    ui_dialog(s, GW_X, GW_Y, GW_W, GW_H, title);
     gfx_fill(s, GW_X + 1, GY0, GW_W - 2, GW_Y + GW_H - 1 - GY0, C_GB_BG);
 
     ui_btn(s, LS_X, GY0 + 4, 62, 15, "TIME", s_kind == 0, s_zone == Z_LIST && 0);
@@ -120,7 +158,7 @@ void gb_draw(App *a, Surf *s)
         ui_text_box(s, F_SMALL, ex((float)k) + 3, ED_Y + 1, 12, 11, b, HEXC(0x8C979E), AL_L);
     }
     GBSlot other, sl;
-    gb_slot_get(g, !s_kind, s_kind ? g->timeSlot : g->volSlot, &other);
+    gb_slot_get(g, !s_kind, s_kind ? S->timeSlot : S->volSlot, &other);
     draw_env(s, &other, s_kind ? C_GB_TIME : C_GB_VOL, 0);
     gb_slot_get(g, s_kind, sel, &sl);
     draw_env(s, &sl, s_kind ? C_GB_VOL : C_GB_TIME, 1);
@@ -134,19 +172,19 @@ void gb_draw(App *a, Surf *s)
             gfx_fill(s, x - 2, y - 2, 5, 5, cur ? HEXC(0xFFFFFF) : (s_kind ? C_GB_VOL : C_GB_TIME));
             if (cur) gfx_rect(s, x - 4, y - 4, 9, 9, HEXC(0xFFFFFF));
         }
-    int act;
-    float pos = audio_gb_pos(&act);
-    if (a->tr.playing && (act || g->on)) gfx_vline(s, ex(pos), ED_Y + 13, ED_H - 14, HEXC(0x9BE070));
-    if (!g->on && !gb_lane_active(g)) gfx_blend(s, ED_X + 1, ED_Y + 13, ED_W - 2, ED_H - 14, C_GB_BG, 6);
+    int act = 0;
+    float pos = s_trk ? audio_gb_ins_pos(s_trk) : audio_gb_pos(&act);
+    if (a->tr.playing && pos >= 0 && (act || S->on)) gfx_vline(s, ex(pos), ED_Y + 13, ED_H - 14, HEXC(0x9BE070));
+    if (!S->on && (s_trk || !gb_lane_active(g))) gfx_blend(s, ED_X + 1, ED_Y + 13, ED_W - 2, ED_H - 14, C_GB_BG, 6);
 
-    ui_btn(s, ED_X, CT_Y + 18, 44, 16, g->on ? "ON" : "OFF", g->on, s_zone == Z_CTRL && s_ctl == 0);
+    ui_btn(s, ED_X, CT_Y + 18, 44, 16, S->on ? "ON" : "OFF", S->on, s_zone == Z_CTRL && s_ctl == 0);
     Cell c[2];
     memset(c, 0, sizeof(c));
     c[0].kind = c[1].kind = CK_KNOB;
-    c[0].label = "MIX", c[0].v = g->mix, c[0].mx = 100, c[0].x = (int16_t)(ED_X + 50), c[0].y = (int16_t)(CT_Y + 2), c[0].w = 48;
-    snprintf(c[0].val, sizeof(c[0].val), "%d%%", g->mix);
-    c[1].label = "SMOOTH", c[1].v = g->smooth, c[1].mx = 100, c[1].x = (int16_t)(ED_X + 100), c[1].y = (int16_t)(CT_Y + 2), c[1].w = 52;
-    snprintf(c[1].val, sizeof(c[1].val), "%dms", 1 + g->smooth * 4 / 10);
+    c[0].label = "MIX", c[0].v = S->mix, c[0].mx = 100, c[0].x = (int16_t)(ED_X + 50), c[0].y = (int16_t)(CT_Y + 2), c[0].w = 48;
+    snprintf(c[0].val, sizeof(c[0].val), "%d%%", S->mix);
+    c[1].label = "SMOOTH", c[1].v = S->smooth, c[1].mx = 100, c[1].x = (int16_t)(ED_X + 100), c[1].y = (int16_t)(CT_Y + 2), c[1].w = 52;
+    snprintf(c[1].val, sizeof(c[1].val), "%dms", 1 + S->smooth * 4 / 10);
     cells_draw(s, c, 2, s_zone == Z_CTRL ? s_ctl - 1 : -1);
     int rx = ED_X + 158, rw = ED_X + ED_W - rx;
     gfx_fill(s, rx, CT_Y + 2, rw, 44, HEXC(0x16191B));
@@ -164,7 +202,7 @@ void gb_draw(App *a, Surf *s)
     }
     ui_text_box(s, F_SMALL, rx + 6, CT_Y + 4, rw - 12, 13, l1, C_TEXT, AL_L);
     ui_text_box(s, F_SMALL, rx + 6, CT_Y + 18, rw - 12, 13, l2, s_kind ? C_GB_VOL : C_GB_TIME, AL_L);
-    const char *lane = gb_lane_active(g) ? "song uses it in some bars" : "playlist: \x12+\x10 a bar";
+    const char *lane = s_trk ? "this insert only" : gb_lane_active(g) ? "song uses it in some bars" : "playlist: \x12+\x10 a bar";
     ui_text_box(s, F_SMALL, rx + 6, CT_Y + 32, rw - 12, 13, lane, HEXC(0x8C979E), AL_L);
 }
 
@@ -197,8 +235,8 @@ void gb_input(App *a, In *in)
         if (in->rep & BT_UP) slot = (slot + GB_SLOTS - 1) % GB_SLOTS;
         if (in->rep & BT_DOWN) slot = (slot + 1) % GB_SLOTS;
         if (in->stickY) slot = (slot + in->stickY + GB_SLOTS * 4) % GB_SLOTS;
-        if (s_kind) g->volSlot = (uint8_t)slot;
-        else g->timeSlot = (uint8_t)slot;
+        if (s_kind) gset(a)->volSlot = (uint8_t)slot;
+        else gset(a)->timeSlot = (uint8_t)slot;
         if (in->down & BT_TRI) s_kind ^= 1, s_pt = 0;
         if ((in->down & BT_CRO) && in->L) {
             GBEdit *e = gb_edit_for(g, s_kind, slot, 0);
@@ -208,11 +246,7 @@ void gb_input(App *a, In *in)
                 app_status(a, "Slot back to the factory curve");
             }
         } else if (in->down & BT_CRO) {
-            if (!g->on) {
-                g->on = 1;
-                audio_gb_prepare();
-            }
-            app_status(a, gb_slot_name(g, s_kind, slot));
+            if (gb_turn_on(a)) app_status(a, gb_slot_name(g, s_kind, slot));
         }
         if (in->rep & BT_RIGHT) s_zone = Z_EDIT, s_pt = 0;
         return;
@@ -223,12 +257,13 @@ void gb_input(App *a, In *in)
         if (in->rep & BT_RIGHT) s_ctl = (s_ctl + 1) % 3;
         if ((in->down & BT_CRO) && s_ctl == 0) {
             hist_push(a);
-            g->on ^= 1;
-            if (g->on) audio_gb_prepare();
+            if (gset(a)->on) gset(a)->on = 0;
+            else gb_turn_on(a);
         }
         int d = ui_knob_delta(in, 0, 100);
-        if (s_ctl == 1 && d) g->mix = (uint8_t)(g->mix + d < 0 ? 0 : g->mix + d > 100 ? 100 : g->mix + d);
-        if (s_ctl == 2 && d) g->smooth = (uint8_t)(g->smooth + d < 0 ? 0 : g->smooth + d > 100 ? 100 : g->smooth + d);
+        GBSet *S = gset(a);
+        if (s_ctl == 1 && d) S->mix = (uint8_t)(S->mix + d < 0 ? 0 : S->mix + d > 100 ? 100 : S->mix + d);
+        if (s_ctl == 2 && d) S->smooth = (uint8_t)(S->smooth + d < 0 ? 0 : S->smooth + d > 100 ? 100 : S->smooth + d);
         return;
     }
 

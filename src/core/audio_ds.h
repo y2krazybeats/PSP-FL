@@ -82,5 +82,7 @@ uint8_t audio_trig_count(int ch);
 int audio_voices(void);
 float audio_gb_pos(int *active);
 void audio_gb_prepare(void);
+int audio_gb_prepare_insert(const Project *p, int track);
+float audio_gb_ins_pos(int track);
 
 #endif
