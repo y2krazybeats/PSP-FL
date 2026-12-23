@@ -61,8 +61,8 @@ Everything here came from what people asked for after v1.0.
 
 **Gross Beef on any insert**
 - Gross Beef works on mixer inserts now, not just the master: pick an insert and press L + △.
-  Up to 4 inserts at once (each uses about half a MB, so it stays light on PSP). An orange bar
-  under the strip shows it's on. The master keeps its playlist lane.
+  Up to 4 inserts at once (each uses about half a MB, so it stays light on PSP). An orange light
+  next to the green one on the strip shows it's on. The master keeps its playlist lane.
 
 **More presets**
 - Syrum: 87 presets (45 new), sorted by type like a big wavetable synth's factory bank: leads,
