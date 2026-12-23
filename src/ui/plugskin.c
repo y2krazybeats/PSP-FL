@@ -77,7 +77,8 @@ void pk_kcell(Surf *s, const Cell *c, int focus, int st, int noval)
         return;
     }
     int cx = c->x + c->w / 2;
-    ui_text_box(s, F_SMALL, c->x, c->y, c->w, 10, ui_fit(F_SMALL, c->val, c->w - 2), k->val, AL_C);
+    /* the value shows only on the knob you're on, so rows of knobs stay calm (like hovering in a plugin) */
+    if (focus) ui_text_box(s, F_SMALL, c->x, c->y, c->w, 10, ui_fit(F_SMALL, c->val, c->w - 2), k->val, AL_C);
     int ky = c->y + 20;
     pk_knob(s, cx, ky, 6, c->v, c->mn, c->mx, c->bip, focus, st);
     ui_text_box(s, F_SMALL, c->x, ky + 11, c->w, 10, ui_fit(F_SMALL, c->label, c->w - 2), focus ? C_FOCUS : k->lab, AL_C);

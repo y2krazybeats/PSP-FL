@@ -359,7 +359,12 @@ static void header(App *a, Surf *s, const Cell *c, int sel)
     int px = WX + 282, pw = WX + WW - 84 - px;
     pk_screen(s, px, WY + 3, pw, HDR - 6, PK_DARK);
     ui_text_box(s, F_SMALL, px + 5, WY + 4, pw - 10, 11, ui_fit(F_SMALL, sp->name, pw - 12), HEXC(0x5DB3F2), AL_L);
-    ui_text_box(s, F_SMALL, px + 5, WY + 14, pw - 10, 11, ui_fit(F_SMALL, preset_cat(sp->name), pw - 12), HEXC(0x7A848C), AL_L);
+    if (sel > NPG && c[sel].id < ID_TAB) {
+        char rd[40];
+        snprintf(rd, sizeof(rd), "%s  %s", g_syrParams[c[sel].id].label, c[sel].val);
+        ui_text_box(s, F_SMALL, px + 5, WY + 14, pw - 10, 11, ui_fit(F_SMALL, rd, pw - 12), HEXC(0xDCE3E8), AL_L);
+    } else
+        ui_text_box(s, F_SMALL, px + 5, WY + 14, pw - 10, 11, ui_fit(F_SMALL, preset_cat(sp->name), pw - 12), HEXC(0x7A848C), AL_L);
     const Cell *m = &c[NPG];
     pk_kcell(s, m, sel == NPG, PK_DARK, 1);
     int l, r;
@@ -442,8 +447,6 @@ void syr_draw(App *a, Surf *s)
             ui_text_box(s, F_SMALL, rx + 5, ry + 5, 82, 14, nm[g], HEXC(0x111315), AL_C);
             fx_view(s, g, rx + 5, ry + 22, 82, 35);
         }
-        ui_text_box(s, F_SMALL, WX + 9, CT + 92, 92, 12, "Turn MIX up", HEXC(0x6E7880), AL_L);
-        ui_text_box(s, F_SMALL, WX + 9, CT + 104, 92, 12, "to switch on", HEXC(0x6E7880), AL_L);
         break;
     }
     default: {

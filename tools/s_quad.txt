@@ -67,8 +67,8 @@ wait 40
 shot u08_quad_next_preset
 touch 160 69
 wait 3
-touch 211 93
+touch 269 93
 wait 3
-shot u09_quad_notes
+shot u09_quad_layers_view
 tap o
 quit

@@ -5,6 +5,7 @@
 #include "audio_ds.h"
 #include "quad.h"
 #include "plugskin.h"
+#include <stdlib.h>
 #include <math.h>
 
 #define QW_X 2
@@ -27,7 +28,7 @@
 enum { Q_MODE = 1, Q_TABM, Q_TAB0, Q_TAB1, Q_TAB2, Q_TAB3, Q_SRC, Q_POS, Q_OCT, Q_SEMI, Q_DET, Q_LVL, Q_DEC, Q_MOTION, Q_LOFI, Q_NOISE,
     Q_BRIGHT, Q_PREV, Q_NEXT, Q_PLAY, Q_VIEW0, Q_VIEW1, Q_VOL, Q_MUTE, Q_SOLO };
 
-static int s_page, s_sel, s_pending, s_idle, s_view = 1;
+static int s_page, s_sel, s_pending, s_idle, s_view;
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -82,8 +83,8 @@ static int build(App *a, Cell *c)
     if (s_page == 0) {
         k = box(c, &n, Q_MODE, "MODE", q[QG_MODE], 0, QM_COUNT - 1, LX + 6, R1, CW - 12);
         snprintf(k->val, sizeof(k->val), "%s", quad_mode_name(q[QG_MODE]));
-        cell(c, &n, CK_BTN, Q_PLAY, "PLAY C4", RX + 6, R1, CW - 12, 16);
-        cell(c, &n, CK_BTN, Q_VIEW0, "NOTES", SX + SW / 2 - 56, CY + 4, 54, 11)->on = s_view == 0;
+        cell(c, &n, CK_BTN, Q_PLAY, "PLAY C4", RX + 6, R1, CW - 12, 14);
+        cell(c, &n, CK_BTN, Q_VIEW0, "WAVE", SX + SW / 2 - 56, CY + 4, 54, 11)->on = s_view == 0;
         cell(c, &n, CK_BTN, Q_VIEW1, "LAYERS", SX + SW / 2 + 2, CY + 4, 54, 11)->on = s_view == 1;
         k = knob(c, &n, Q_MOTION, "MOTION", q[QG_MOTION], 0, 100, 0, LX + 6, R2, hw);
         snprintf(k->val, sizeof(k->val), "%d%%", q[QG_MOTION]);
@@ -98,26 +99,28 @@ static int build(App *a, Cell *c)
         k = knob(c, &n, Q_VOL, "LEVEL", ch->vol, 0, 127, 0, LX + 6, R3, CW - 12);
         snprintf(k->val, sizeof(k->val), "%d", ch->vol);
         k->h = 30;
-        cell(c, &n, CK_BTN, Q_MUTE, "M", RX + 6, R3 + 12, hw - 3, 16)->on = ch->mute;
-        cell(c, &n, CK_BTN, Q_SOLO, "S", RX + 9 + hw, R3 + 12, hw - 3, 16)->on = ch->solo;
+        cell(c, &n, CK_BTN, Q_MUTE, "M", RX + 6, R3 + 11, hw - 2, 14)->on = ch->mute;
+        cell(c, &n, CK_BTN, Q_SOLO, "S", RX + 8 + hw, R3 + 11, hw - 2, 14)->on = ch->solo;
         return n;
     }
     int L = s_page - 1;
     k = box(c, &n, Q_SRC, "SOURCE", q[quad_layer_off(L, QL_SRC)], 0, quad_src_count() - 1, LX + 6, R1, CW - 12);
     snprintf(k->val, sizeof(k->val), "%s", quad_src_name(k->v));
-    cell(c, &n, CK_BTN, Q_PLAY, "PLAY C4", RX + 6, R1, CW - 12, 16);
-    k = box(c, &n, Q_OCT, "OCTAVE", q[quad_layer_off(L, QL_OCT)] - 2, -2, 2, LX + 6, R2 + 13, hw - 2);
+    cell(c, &n, CK_BTN, Q_PLAY, "PLAY C4", RX + 6, R1, CW - 12, 14);
+    k = box(c, &n, Q_OCT, "OCTAVE", q[quad_layer_off(L, QL_OCT)] - 2, -2, 2, LX + 6, R2 + 15, hw - 2);
     snprintf(k->val, sizeof(k->val), "%+d", k->v);
-    k = box(c, &n, Q_SEMI, "SEMI", q[quad_layer_off(L, QL_SEMI)] - 12, -12, 12, LX + 8 + hw, R2 + 13, hw - 2);
+    k = box(c, &n, Q_SEMI, "SEMI", q[quad_layer_off(L, QL_SEMI)] - 12, -12, 12, LX + 8 + hw, R2 + 15, hw - 2);
     snprintf(k->val, sizeof(k->val), "%+d", k->v);
     k = knob(c, &n, Q_LVL, "LEVEL", q[quad_layer_off(L, QL_LVL)], 0, 100, 0, RX + 6, R2, hw);
     snprintf(k->val, sizeof(k->val), k->v ? "%d%%" : "off", k->v);
     k = knob(c, &n, Q_DET, "DETUNE", q[quad_layer_off(L, QL_DET)], 0, 100, 0, RX + 6 + hw, R2, hw);
     snprintf(k->val, sizeof(k->val), "%d%%", k->v);
-    k = box(c, &n, Q_POS, "FRAME", q[quad_layer_off(L, QL_POS)], 0, 7, LX + 6, R3 + 10, CW - 12);
-    snprintf(k->val, sizeof(k->val), "%d / 8", k->v + 1);
-    k = knob(c, &n, Q_DEC, "DECAY", q[quad_layer_off(L, QL_DEC)], 0, 100, 0, RX + 6, R3 - 2, CW - 12);
+    k = knob(c, &n, Q_POS, "FRAME", q[quad_layer_off(L, QL_POS)], 0, 7, 0, LX + 6, R3, CW - 12);
+    snprintf(k->val, sizeof(k->val), "%d/8", k->v + 1);
+    k->h = 30;
+    k = knob(c, &n, Q_DEC, "DECAY", q[quad_layer_off(L, QL_DEC)], 0, 100, 0, RX + 6, R3, CW - 12);
     snprintf(k->val, sizeof(k->val), q[QG_MODE] == QM_PAD ? "hold" : "%d%%", k->v);
+    k->h = 30;
     return n;
 }
 
@@ -129,18 +132,105 @@ static int build(App *a, Cell *c)
 #define BL_GOLD HEXC(0xF2C94C)
 #define BL_EDGE HEXC(0x141A3A)
 
+/* Ringed planet mark: lit sphere with soft latitude bands, and a tilted ring with a gap that
+   passes behind the planet at the top and in front of it at the bottom. Rendered once per size
+   (2x2 supersampled) into a small cache, then blended each frame. */
+#define PL_MAXW 96
+#define PL_MAXH 48
+typedef struct {
+    int r, w, h;
+    uint16_t col[PL_MAXW * PL_MAXH];
+    uint8_t a[PL_MAXW * PL_MAXH];
+} PlanetImg;
+
+static void planet_build(PlanetImg *im, int r)
+{
+    const float ringIn = 1.38f, ringOut = 2.05f, flat = 0.30f, tilt = -0.28f;
+    im->r = r;
+    im->w = (int)(r * ringOut * 2.0f) + 4;
+    im->h = (int)(r * 2.0f) + 4;
+    if (im->w > PL_MAXW) im->w = PL_MAXW;
+    if (im->h > PL_MAXH) im->h = PL_MAXH;
+    float cx = im->w / 2.0f, cy = im->h / 2.0f, ct = cosf(tilt), st = sinf(tilt);
+    const float L[3] = { -0.55f, -0.62f, 0.56f };
+    for (int y = 0; y < im->h; y++)
+        for (int x = 0; x < im->w; x++) {
+            float R = 0, G = 0, B = 0, A = 0;
+            for (int sy = 0; sy < 2; sy++)
+                for (int sx = 0; sx < 2; sx++) {
+                    float px = x + 0.25f + sx * 0.5f - cx, py = y + 0.25f + sy * 0.5f - cy;
+                    /* ring coordinates (rotate, then undo the flattening) */
+                    float u = px * ct + py * st, v = (-px * st + py * ct) / flat;
+                    float rr = sqrtf(u * u + v * v) / r;
+                    int onRing = rr > ringIn && rr < ringOut && !(rr > 1.66f && rr < 1.73f);
+                    float ringA = 0;
+                    float rc[3] = { 0, 0, 0 };
+                    if (onRing) {
+                        float t = (rr - ringIn) / (ringOut - ringIn);
+                        float band = 0.55f + 0.45f * sinf(t * 19.0f);
+                        ringA = (0.55f + 0.35f * band) * (t < 0.08f ? t / 0.08f : t > 0.9f ? (1 - t) / 0.1f : 1);
+                        rc[0] = 0.62f + 0.25f * band, rc[1] = 0.70f + 0.22f * band, rc[2] = 0.95f;
+                    }
+                    int front = v > 0;
+                    float d2 = (px * px + py * py) / (float)(r * r);
+                    float pr = 0, pg = 0, pb = 0, pa = 0;
+                    if (d2 < 1) {
+                        float nx = px / r, ny = py / r, nz = sqrtf(1 - d2);
+                        float lit = nx * L[0] + ny * L[1] + nz * L[2];
+                        lit = lit < 0 ? 0 : lit;
+                        float lat = ny * ct - nx * st;
+                        float band = 0.5f + 0.5f * sinf(lat * 9.0f + 0.6f) * 0.6f + 0.2f * sinf(lat * 23.0f);
+                        float base[3] = { 0.30f + 0.18f * band, 0.40f + 0.18f * band, 0.82f + 0.10f * band };
+                        float sh = 0.16f + 0.92f * lit;
+                        float rim = powf(1 - nz, 3.0f) * 0.55f;
+                        float spec = powf(lit, 24.0f) * 0.35f;
+                        /* ring shadow band across the planet just above the ring line */
+                        float rv = (-px * st + py * ct) / r;
+                        float shadow = (rv > -0.18f && rv < -0.02f) ? 0.72f : 1.0f;
+                        pr = (base[0] * sh * shadow + rim * 0.45f + spec);
+                        pg = (base[1] * sh * shadow + rim * 0.60f + spec);
+                        pb = (base[2] * sh * shadow + rim * 1.00f + spec);
+                        pa = 1;
+                    }
+                    float cr, cg, cb, ca;
+                    if (pa > 0 && !(onRing && front)) {
+                        cr = pr, cg = pg, cb = pb, ca = 1;
+                    } else if (onRing && (front || pa == 0)) {
+                        if (pa > 0) {
+                            cr = rc[0] * ringA + pr * (1 - ringA), cg = rc[1] * ringA + pg * (1 - ringA), cb = rc[2] * ringA + pb * (1 - ringA), ca = 1;
+                        } else
+                            cr = rc[0], cg = rc[1], cb = rc[2], ca = ringA;
+                    } else
+                        cr = cg = cb = ca = 0;
+                    R += cr * ca, G += cg * ca, B += cb * ca, A += ca;
+                }
+            int i = y * im->w + x;
+            if (A <= 0.001f) {
+                im->a[i] = 0;
+                continue;
+            }
+            float inv = 1.0f / A;
+            int ir = (int)(fminf(R * inv, 1) * 255), ig = (int)(fminf(G * inv, 1) * 255), ib = (int)(fminf(B * inv, 1) * 255);
+            im->col[i] = HEXC((ir << 16) | (ig << 8) | ib);
+            im->a[i] = (uint8_t)(A / 4.0f * 16 + 0.5f);
+        }
+}
+
 static void orb(Surf *s, int cx, int cy, int r)
 {
-    for (int i = r; i > 0; i--) {
-        int t = (r - i) * 16 / r;
-        int o = (r - i) / 3;
-        gfx_disc(s, cx - o, cy - o, i, gfx_mix(HEXC(0x141C4A), HEXC(0xB9CCFF), t));
+    static PlanetImg cache[2];
+    PlanetImg *im = cache[0].r == r ? &cache[0] : cache[1].r == r ? &cache[1] : NULL;
+    if (!im) {
+        im = cache[0].r ? &cache[1] : &cache[0];
+        planet_build(im, r);
     }
-    for (int k = 0; k < 90; k++) {
-        float a = k * 0.0698f;
-        gfx_pixel_blend(s, cx + (int)(cosf(a) * (r + 6)), cy + (int)(sinf(a) * (r + 6) * 0.32f), BL_HI, 9);
-    }
-    audit_obj(cx - r - 6, cy - r, 2 * r + 13, 2 * r + 1, "(orb)");
+    int x0 = cx - im->w / 2, y0 = cy - im->h / 2;
+    for (int y = 0; y < im->h; y++)
+        for (int x = 0; x < im->w; x++) {
+            int i = y * im->w + x;
+            if (im->a[i]) gfx_pixel_blend(s, x0 + x, y0 + y, im->col[i], im->a[i]);
+        }
+    audit_obj(x0, y0 + im->h / 2 - r, im->w, 2 * r, "(planet)");
 }
 
 static void label(Surf *s, int x, int y, int w, const char *t, int foc)
@@ -189,23 +279,9 @@ static void layer_bar(Surf *s, int x, int y, int w, int lvl)
 static void column(Surf *s, int x)
 {
     gfx_fill(s, x, CY, CW, QB - 4 - CY, BL_EDGE);
-    gfx_grad(s, x + 1, CY + 1, CW - 2, QB - 6 - CY, HEXC(0x34468E), HEXC(0x26346F));
-    gfx_hline(s, x + 1, CY + 1, CW - 2, HEXC(0x5D72C2));
+    gfx_fill(s, x + 1, CY + 1, CW - 2, QB - 6 - CY, HEXC(0x2B3B84));
+    gfx_hline(s, x + 1, CY + 1, CW - 2, HEXC(0x4A5FB4));
     audit_border(x, CY, CW, QB - 4 - CY, 0, "quad column");
-}
-
-static const char *group_note(const char *g)
-{
-    static const struct { const char *g, *t; } k[] = { { "Pads + Strings", "Lush bed for chords and drones." },
-        { "Synth Long", "Slow, moving tones. Hold them." }, { "Synth Poly", "Polyphonic synth for chords." },
-        { "Synth Short", "Tight plucks for fast parts." }, { "Synth Bass", "Low end. Play single notes." },
-        { "Keyboards", "Electric keys and pianos." }, { "Bells + Vibes", "Bright bells. Play sparsely." },
-        { "Organs", "Tonewheel to cathedral pipes." }, { "Human Voices", "Choirs and breathy vowels." },
-        { "Textures", "Evolving beds for mood." }, { "String Machines", "Vintage ensemble strings." },
-        { "Retro Land", "Worn tape and dusty gear." }, { "Hits + Bits", "Stabs and one-shot accents." } };
-    for (size_t i = 0; i < sizeof(k) / sizeof(k[0]); i++)
-        if (!strcmp(k[i].g, g)) return k[i].t;
-    return "Four layers, one patch.";
 }
 
 void quad_draw(App *a, Surf *s)
@@ -217,14 +293,12 @@ void quad_draw(App *a, Surf *s)
     if (s_sel >= n) s_sel = n - 1;
     audit_overlay(QW_X, QW_Y, QW_W, QW_H);
     gfx_fill(s, QW_X, QW_Y, QW_W, QW_H, HEXC(0x0D1128));
-    gfx_grad(s, QW_X + 1, QW_Y + 1, QW_W - 2, QW_H - 2, HEXC(0x4257AC), HEXC(0x26346F));
+    gfx_fill(s, QW_X + 1, QW_Y + 1, QW_W - 2, QW_H - 2, HEXC(0x34479A));
     audit_border(QW_X, QW_Y, QW_W, QW_H, 0, "quad window");
     /* header: subtitle | centred title | orb mark */
     gfx_grad(s, QW_X + 1, QW_Y + 1, QW_W - 2, 36, HEXC(0x1B2148), HEXC(0x29336C));
     gfx_hline(s, QW_X + 1, QW_Y + 37, QW_W - 2, HEXC(0x5D72C2));
-    ui_text_box(s, F_SMALL, LX, QW_Y + 3, CW, 11, "4-LAYER SYNTH", BL_DIM, AL_L);
     ui_text_box(s, F_BODY, SX, QW_Y + 1, SW, 15, "Q U A D R O S P H E R E", BL_TXT, AL_C);
-    orb(s, RX + CW - 14, QW_Y + 18, 9);
     int pr = q[QG_PRESET];
     int bx = GW / 2 - 98, bw = 196;
     gfx_round_aa(s, bx, QW_Y + 18, bw, 17, 3, HEXC(0x5D72C2));
@@ -253,14 +327,30 @@ void quad_draw(App *a, Surf *s)
     pk_screen(s, SX, CY, SW, SH, PK_BLUE);
     if (s_page == 0) {
         if (s_view == 0) {
-            ui_text_box(s, F_BODY, SX + 6, CY + 20, SW - 70, 14, ui_fit(F_BODY, quad_preset_name(pr), SW - 72), BL_TXT, AL_C);
-            ui_text_box(s, F_SMALL, SX + 6, CY + 36, SW - 70, 11, quad_preset_group(pr), BL_HI, AL_C);
-            ui_text_box(s, F_SMALL, SX + 6, CY + 48, SW - 70, 11, "Quadrosphere factory patch", BL_DIM, AL_C);
-            orb(s, SX + SW - 34, CY + 40, 18);
-            gfx_hline(s, SX + 10, CY + 70, SW - 20, HEXC(0x2A3A80));
-            ui_text_box(s, F_SMALL, SX + 10, CY + 74, SW - 20, 11, group_note(quad_preset_group(pr)), BL_TXT, AL_C);
-            snprintf(t, sizeof(t), "%s mode  -  motion %d%%  -  lofi %d%%", quad_mode_name(q[QG_MODE]), q[QG_MOTION], q[QG_LOFI]);
-            ui_text_box(s, F_SMALL, SX + 10, CY + 88, SW - 20, 11, ui_fit(F_SMALL, t, SW - 22), BL_DIM, AL_C);
+            /* the sound itself: all four layers summed, with each layer as a faint trace behind */
+            int wx = SX + 8, ww = SW - 104, mid = CY + 18 + (SH - 22) / 2, amp = (SH - 22) / 2 - 4;
+            for (int i = 1; i < 4; i++) gfx_vline(s, wx + i * ww / 4, CY + 18, SH - 22, HEXC(0x18205A));
+            gfx_hline(s, wx, mid, ww, HEXC(0x18205A));
+            static int16_t lw[QUAD_LAYERS][160], ys[160];
+            static int32_t sum[160];
+            int m = ww > 160 ? 160 : ww, tot = 0;
+            memset(sum, 0, sizeof(sum));
+            for (int L = 0; L < QUAD_LAYERS; L++) {
+                int lv = q[quad_layer_off(L, QL_LVL)];
+                /* noise layers ("Air") would only scribble over the shape, so they're left out */
+                if (!lv || !strcmp(quad_src_name(q[quad_layer_off(L, QL_SRC)]), "Air")) continue;
+                quad_layer_view(ch, L, lw[L], m);
+                tot += lv;
+                for (int i = 0; i < m; i++) sum[i] += lw[L][i] * lv / 100;
+            }
+            int32_t pk = 1;
+            for (int i = 0; i < m; i++) pk = abs(sum[i]) > pk ? abs(sum[i]) : pk;
+            for (int i = 0; i < m; i++) {
+                int32_t a3 = (sum[i > 0 ? i - 1 : i] + 2 * sum[i] + sum[i < m - 1 ? i + 1 : i]) / 4;
+                ys[i] = (int16_t)(mid - (int64_t)a3 * amp / pk);
+            }
+            if (tot) pk_poly(s, ys, m, wx, mid, HEXC(0xDDE8FF), HEXC(0x4D7BFF), 4);
+            orb(s, SX + SW - 46, CY + 18 + (SH - 22) / 2, 19);
         } else {
             for (int L = 0; L < QUAD_LAYERS; L++) {
                 int ly = CY + 22 + L * 21, lv = q[quad_layer_off(L, QL_LVL)];
@@ -274,20 +364,31 @@ void quad_draw(App *a, Surf *s)
             }
         }
         label(s, LX + 6, R1 + 16, CW - 12, "MODE", s_sel < n && c[s_sel].id == Q_MODE);
-        static const char *const help[QM_COUNT][2] = { { "Loops while", "the note is held" }, { "Decays like", "electric keys" },
-            { "Rings out", "like a bell" }, { "Short and", "snappy" } };
+        /* envelope shape for the mode, drawn instead of words */
         int m = q[QG_MODE] < QM_COUNT ? q[QG_MODE] : 0;
-        int on = 0;
-        for (int L = 0; L < QUAD_LAYERS; L++) on += q[quad_layer_off(L, QL_LVL)] != 0;
-        pk_screen(s, RX + 6, R2 + 6, CW - 12, 30, PK_BLUE);
-        ui_text_box(s, F_SMALL, RX + 6, R2 + 8, CW - 12, 12, help[m][0], BL_TXT, AL_C);
-        ui_text_box(s, F_SMALL, RX + 6, R2 + 21, CW - 12, 12, help[m][1], BL_TXT, AL_C);
-        snprintf(t, sizeof(t), "%d of 4 layers on", on);
-        label(s, RX + 6, R2 + 39, CW - 12, s_pending ? "updating..." : t, 0);
+        int ex = RX + 6, ew = CW - 12, ey = R2 + 4, eh = 24;
+        pk_screen(s, ex, ey, ew, eh, PK_BLUE);
+        static const float shp[QM_COUNT][4] = { { 0.30f, 0.15f, 1.00f, 0.30f }, { 0.04f, 0.45f, 0.35f, 0.20f },
+            { 0.02f, 0.70f, 0.00f, 0.25f }, { 0.02f, 0.22f, 0.00f, 0.10f } };
+        static int16_t ev[120];
+        int en = ew - 8 > 120 ? 120 : ew - 8, base = ey + eh - 4, top = ey + 4;
+        float A = shp[m][0], D = shp[m][1], S = shp[m][2], Rl = shp[m][3], hold = 1 - A - D - Rl;
+        if (hold < 0.1f) hold = 0.1f;
+        for (int i = 0; i < en; i++) {
+            float t2 = (float)i / (en - 1) * (A + D + hold + Rl), y;
+            if (t2 < A) y = t2 / A;
+            else if (t2 < A + D) y = 1 - (1 - S) * (t2 - A) / D;
+            else if (t2 < A + D + hold) y = S;
+            else y = S * (1 - (t2 - A - D - hold) / Rl);
+            ev[i] = (int16_t)(base - y * (base - top));
+        }
+        pk_poly(s, ev, en, ex + 4, base, BL_HI, HEXC(0x4D7BFF), 4);
+        label(s, RX + 6, R2 + 31, CW - 12, s_pending ? "UPDATING" : "ENVELOPE", 0);
+        label(s, RX + 6, R1 + 16, CW - 12, "PREVIEW", s_sel < n && c[s_sel].id == Q_PLAY);
         ui_text_box(s, F_SMALL, SX, CY + SH + 2, SW, 10, "MASTER TONE", BL_DIM, AL_C);
         int hw = (CW - 12) / 2;
-        label(s, RX + 6, R3, hw - 3, "MUTE", 0);
-        label(s, RX + 9 + hw, R3, hw - 3, "SOLO", 0);
+        label(s, RX + 6, R3 - 2, hw - 2, "MUTE", s_sel < n && c[s_sel].id == Q_MUTE);
+        label(s, RX + 8 + hw, R3 - 2, hw - 2, "SOLO", s_sel < n && c[s_sel].id == Q_SOLO);
     } else {
         int L = s_page - 1;
         for (int i = 1; i < 8; i++) gfx_vline(s, SX + i * SW / 8, CY + 16, SH - 17, HEXC(0x18205A));
@@ -315,14 +416,14 @@ void quad_draw(App *a, Surf *s)
             layer_bar(s, cx + 8, cy2 + 19, cw - 16, lv2);
         }
         label(s, LX + 6, R1 + 16, CW - 12, "SOURCE", s_sel < n && c[s_sel].id == Q_SRC);
-        label(s, LX + 6, R2 + 29, (CW - 12) / 2 - 2, "OCTAVE", s_sel < n && c[s_sel].id == Q_OCT);
-        label(s, LX + 8 + (CW - 12) / 2, R2 + 29, (CW - 12) / 2 - 2, "SEMI", s_sel < n && c[s_sel].id == Q_SEMI);
-        label(s, LX + 6, R3 + 26, CW - 12, "FRAME", s_sel < n && c[s_sel].id == Q_POS);
+        label(s, LX + 6, R2 + 31, (CW - 12) / 2 - 2, "OCTAVE", s_sel < n && c[s_sel].id == Q_OCT);
+        label(s, LX + 8 + (CW - 12) / 2, R2 + 31, (CW - 12) / 2 - 2, "SEMI", s_sel < n && c[s_sel].id == Q_SEMI);
+        label(s, RX + 6, R1 + 16, CW - 12, "PREVIEW", s_sel < n && c[s_sel].id == Q_PLAY);
     }
     for (int i = 7; i < n; i++) {
         const Cell *k = &c[i];
         int foc = i == s_sel;
-        if (k->id == Q_BRIGHT || k->id == Q_NOISE || k->id == Q_VOL) fader(s, k, foc);
+        if (k->id == Q_BRIGHT || k->id == Q_NOISE || k->id == Q_VOL || k->id == Q_POS || k->id == Q_DEC) fader(s, k, foc);
         else if (k->id == Q_VIEW0 || k->id == Q_VIEW1) minitab(s, k, foc);
         else if (k->kind == CK_KNOB) pk_kcell(s, k, foc, PK_BLUE, 0);
         else if (k->kind == CK_WIDE) pk_select(s, k, foc, PK_BLUE);

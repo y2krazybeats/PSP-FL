@@ -179,10 +179,11 @@ void mix_draw(App *a, Surf *s)
         audit_obj(fc - 6, ky - 4, 13, 9, "(fader)");
         snprintf(b, sizeof(b), "%d", m->vol);
         ui_text_box(s, F_SMALL, x + 1, FD_Y + FD_H + 4, MS_W - 4, 12, b, C_TEXT, AL_C);
-        if (t) ui_led(s, cx - 1, IN_B - 9, engine_mix_audible(p, t), m->solo ? C_ACCENT : C_GREEN);
-        if (t && p->insGb[t].on) {
-            gfx_fill(s, x + 4, IN_B - 4, MS_W - 10, 2, HEXC(0xF7A445));
-            audit_obj(x + 4, IN_B - 4, MS_W - 10, 2, "(gb mark)");
+        if (t) {
+            /* Gross Beef on: a second, orange LED sits beside the green one as a centred pair */
+            int gbOn = p->insGb[t].on;
+            ui_led(s, gbOn ? cx - 7 : cx - 1, IN_B - 9, engine_mix_audible(p, t), m->solo ? C_ACCENT : C_GREEN);
+            if (gbOn) ui_led(s, cx + 5, IN_B - 9, 1, HEXC(0xF7A445));
         }
     }
 
