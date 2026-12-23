@@ -361,6 +361,9 @@ static void read_input(In *in)
     PadRaw p;
     memset(&p, 0, sizeof(p));
     plat_pad(&p);
+    /* Settings > Touch: 0 front + back, 1 front only, 2 back only, 3 off */
+    if (g_set.touch == 2 || g_set.touch == 3) p.touch = 0;
+    if (g_set.touch == 1 || g_set.touch == 3) p.rear = 0;
     memset(in, 0, sizeof(*in));
     {
         static int was, sx, sy, moved;

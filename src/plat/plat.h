@@ -30,6 +30,10 @@ void plat_audio_close(void);
 void plat_lock(void);
 void plat_unlock(void);
 const char *plat_root(void);
+/* Another PSP-FL folder to read sounds and songs from (or NULL). */
+const char *plat_alt_root(void);
+/* 1 when there is a touch screen / rear pad (Vita, simulator). */
+int plat_has_touch(void);
 void plat_set_exe_path(const char *argv0);
 void plat_migrate_old_root(void);
 void plat_log(const char *msg);

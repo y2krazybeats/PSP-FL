@@ -226,6 +226,8 @@ const char *plat_root(void)
     const char *r = getenv("PSPFL_ROOT");
     return r ? r : "simms/PSPFL";
 }
+const char *plat_alt_root(void) { return getenv("PSPFL_ALT"); }
+int plat_has_touch(void) { return 1; }
 
 void plat_set_deadzone(int d) { (void)d; }
 

@@ -382,6 +382,8 @@ void plat_set_exe_path(const char *argv0)
     if (slash && slash > strchr(s_root, ':') + 1) *slash = 0; else s_root[0] = 0;
 }
 
+const char *plat_alt_root(void) { return NULL; }
+int plat_has_touch(void) { return 0; }
 const char *plat_root(void)
 {
 #ifdef PFL_FAKE_ROOT

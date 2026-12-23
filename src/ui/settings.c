@@ -6,16 +6,16 @@
 #include "storage.h"
 #include "skin.h"
 
-Settings g_set = { .buf = 1, .light = 0, .voices = 3, .cpu = 2, .fps30 = 0, .saver = 1, .perf = 0, .dead = 2, .knobDpad = 0, .noteCopyHold = 0, .autosave = 1 };
+Settings g_set = { .buf = 1, .light = 0, .voices = 3, .cpu = 2, .fps30 = 0, .saver = 1, .perf = 0, .dead = 2, .knobDpad = 0, .noteCopyHold = 0, .autosave = 1, .touch = 1 };
 
 static const int k_buf[] = { 256, 512, 768, 1024, 2048 };
 static const int k_voices[] = { 8, 12, 16, 24 };
 static const int k_cpu[] = { 222, 266, 333 };
 static const int k_dead[] = { 20, 30, 40, 55, 70 };
 
-enum { S_BUF, S_RATE, S_VOICES, S_CPU, S_FPS, S_SAVER, S_KNOB, S_DEAD, S_COPY, S_AUTO, S_PERF, S_N };
+enum { S_BUF, S_RATE, S_VOICES, S_CPU, S_FPS, S_SAVER, S_KNOB, S_DEAD, S_COPY, S_AUTO, S_PERF, S_TOUCH, S_N };
 static const char *k_label[S_N] = { "Audio buffer", "Sample rate", "Max voices", "CPU speed", "Screen while playing",
-    "Power saving when idle", "Turn knobs with", "Stick dead zone", "Copy a note with", "Autosave every 2 min", "Performance meter" };
+    "Power saving when idle", "Turn knobs with", "Stick dead zone", "Copy a note with", "Autosave every 2 min", "Performance meter", "Touch" };
 static const char *k_help[S_N] = {
     "Bigger = fewer crackles, smaller = faster response",
     "22 kHz halves the audio work (a bit less top end)",
@@ -28,14 +28,15 @@ static const char *k_help[S_N] = {
     "Piano roll: \x0E on a note copies it for the next one",
     "Writes projects/_autosave while you work",
     "Shows fps, draw time and audio load at the bottom",
+    "Back pad = L / R. Turn it off if you hold the Vita there",
 };
-static const int k_count[S_N] = { 5, 2, 4, 3, 2, 2, 2, 5, 2, 2, 2 };
+static const int k_count[S_N] = { 5, 2, 4, 3, 2, 2, 2, 5, 2, 2, 2, 4 };
 
 int set_buffer_frames(void) { return k_buf[g_set.buf]; }
 
 static int *field(int i)
 {
-    int *f[S_N] = { &g_set.buf, &g_set.light, &g_set.voices, &g_set.cpu, &g_set.fps30, &g_set.saver, &g_set.knobDpad, &g_set.dead, &g_set.noteCopyHold, &g_set.autosave, &g_set.perf };
+    int *f[S_N] = { &g_set.buf, &g_set.light, &g_set.voices, &g_set.cpu, &g_set.fps30, &g_set.saver, &g_set.knobDpad, &g_set.dead, &g_set.noteCopyHold, &g_set.autosave, &g_set.perf, &g_set.touch };
     return f[i];
 }
 
@@ -55,6 +56,7 @@ static void value_text(int i, char *b, int n)
     case S_KNOB: snprintf(b, n, "%s", v ? "d-pad" : "stick"); break;
     case S_FPS: snprintf(b, n, "%s", v ? "30 fps" : "60 fps"); break;
     case S_COPY: snprintf(b, n, "%s", v ? "hold" : "tap"); break;
+    case S_TOUCH: snprintf(b, n, "%s", (const char *[]){ "front + back", "front only", "back only", "off" }[v]); break;
     default: snprintf(b, n, "%s", v ? "on" : "off"); break;
     }
 }
@@ -81,6 +83,7 @@ void settings_save(void)
     fprintf(f, "buffer=%d\r\nrate=%d\r\nvoices=%d\r\ncpu=%d\r\nfps=%d\r\nsaver=%d\r\nknobs=%s\r\ndeadzone=%d\r\nperf=%d\r\nnotecopy=%s\r\nautosave=%d\r\n", k_buf[g_set.buf],
         g_set.light ? 22050 : 44100, k_voices[g_set.voices], k_cpu[g_set.cpu], g_set.fps30 ? 30 : 60, g_set.saver, g_set.knobDpad ? "dpad" : "stick", k_dead[g_set.dead], g_set.perf,
         g_set.noteCopyHold ? "hold" : "tap", g_set.autosave);
+    fprintf(f, "touch=%s\r\n", (const char *[]){ "both", "front", "back", "off" }[g_set.touch & 3]);
     fclose(f);
 }
 
@@ -116,15 +119,18 @@ void settings_load(void)
         else if (sscanf(line, "perf=%d", &v) == 1) g_set.perf = v != 0;
         else if (!strncmp(line, "notecopy=", 9)) g_set.noteCopyHold = !strncmp(line + 9, "hold", 4);
         else if (sscanf(line, "autosave=%d", &v) == 1) g_set.autosave = v != 0;
+        else if (!strncmp(line, "touch=", 6))
+            g_set.touch = !strncmp(line + 6, "both", 4) ? 0 : !strncmp(line + 6, "back", 4) ? 2 : !strncmp(line + 6, "off", 3) ? 3 : 1;
     }
     fclose(f);
 }
 
 #define SD_W 300
-#define SD_H 224
+#define SD_H (plat_has_touch() ? 222 : 224)
 #define SD_X ((GW - SD_W) / 2)
 #define SD_Y (TB_H + 8)
 #define SD_RH 15
+static int rows(void) { return plat_has_touch() ? S_N : S_N - 1; }
 #define SD_VX (SD_X + 154)
 #define SD_VW (SD_W - 164)
 
@@ -138,7 +144,7 @@ void settings_draw(App *a, Surf *s)
 {
     ui_dialog(s, SD_X, SD_Y, SD_W, SD_H, "Settings - Audio & performance");
     int y = SD_Y + TITLE_H + 5;
-    for (int i = 0; i < S_N; i++, y += SD_RH) {
+    for (int i = 0; i < rows(); i++, y += SD_RH) {
         int cur = i == a->ovSel;
         if (cur) gfx_fill(s, SD_X + 4, y, SD_W - 8, SD_RH - 1, HEXC(0x4A555C));
         ui_text_box(s, F_SMALL, SD_X + 10, y, SD_VX - SD_X - 14, SD_RH - 1, k_label[i], cur ? HEXC(0xFFC27A) : C_TEXT, AL_L);
@@ -151,6 +157,7 @@ void settings_draw(App *a, Surf *s)
     gfx_hline(s, SD_X + 6, y, SD_W - 12, C_LINE);
     ui_text_box(s, F_SMALL, SD_X + 10, y + 3, SD_W - 20, 13, k_help[a->ovSel], HEXC(0xAEB9C0), AL_L);
     y += 19;
+    if (plat_has_touch()) return; /* the Touch row takes this space; Performance meter shows the same */
     const UiPerf *p = ui_perf();
     char b[96];
     if (p->valid)
@@ -163,8 +170,8 @@ void settings_draw(App *a, Surf *s)
 
 void settings_input(App *a, In *in)
 {
-    if (in->rep & BT_UP) a->ovSel = (a->ovSel + S_N - 1) % S_N;
-    if (in->rep & BT_DOWN) a->ovSel = (a->ovSel + 1) % S_N;
+    if (in->rep & BT_UP) a->ovSel = (a->ovSel + rows() - 1) % rows();
+    if (in->rep & BT_DOWN) a->ovSel = (a->ovSel + 1) % rows();
     if (in->down & BT_CIR) {
         settings_save();
         a->overlay = OV_NONE;

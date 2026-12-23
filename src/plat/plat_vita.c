@@ -187,6 +187,17 @@ void plat_audio_close(void)
 }
 
 const char *plat_root(void) { return "ux0:data/PSPFL"; }
+int plat_has_touch(void) { return 1; }
+const char *plat_alt_root(void)
+{
+    /* The PSP version inside Adrenaline: use its kits, samples and songs too. */
+    static const char *k[] = { "ux0:pspemu/PSP/GAME/PSPFL", "ux0:pspemu/PSP/GAME/PSP-FL", "ur0:pspemu/PSP/GAME/PSPFL",
+        "uma0:pspemu/PSP/GAME/PSPFL", "imc0:pspemu/PSP/GAME/PSPFL" };
+    struct stat st;
+    for (unsigned i = 0; i < sizeof(k) / sizeof(k[0]); i++)
+        if (stat(k[i], &st) == 0 && S_ISDIR(st.st_mode)) return k[i];
+    return NULL;
+}
 void plat_set_exe_path(const char *argv0) { (void)argv0; }
 
 static int s_copied;

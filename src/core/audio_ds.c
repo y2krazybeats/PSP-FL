@@ -995,7 +995,7 @@ int audio_load_wav(int ch, const char *path, char *err, int errLen)
     if (ch < 0 || ch >= DSFL_CHANNELS) return 0;
     char full[DSFL_PATH_MAX + 32];
     if (path[0] != '/' && !strchr(path, ':')) {
-        snprintf(full, sizeof(full), "%s/%s", storage_root(), path);
+        storage_find(full, sizeof(full), path);
         path = full;
     }
     Slot *s = &s_slot[ch];

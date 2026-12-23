@@ -123,6 +123,11 @@ Everything here came from what people asked for after v1.0.
 - A Vita build (PSP-FL.vpk) with a sharp 960x544 picture, touch screen (tap, drag, double-tap to
   delete, drag knobs) and the rear touch pad as L and R.
 - Touch also works in the menu, file lists, keyboard, help, channel settings and Quadrosphere.
+- Reads the PSP version's folder inside Adrenaline (ux0:pspemu/PSP/GAME/PSPFL): its kits, samples,
+  songs, MIDI and templates show up in the Vita app with no copying. Saving writes to ux0:data/PSPFL,
+  so the PSP version's files are never changed.
+- Settings > Touch: front + back, front only (default), back only or off. The back pad works as L / R,
+  so holding the Vita there could get in the way of the d-pad.
 
 **Docs**
 - Nintendo Switch install (PPSSPP on Atmosphere), discovered by [@rximooo](https://www.instagram.com/rximooo/) on Instagram.

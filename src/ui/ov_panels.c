@@ -200,6 +200,13 @@ static int file_cmp(const char *x, const char *y)
     return strcasecmp(x, y);
 }
 
+static int listed(const char *n)
+{
+    for (int i = s_nBuilt; i < s_nf; i++)
+        if (!strcmp(s_files[i], n)) return 1;
+    return 0;
+}
+
 static void scan(App *a)
 {
     s_nf = s_nBuilt = 0;
@@ -209,15 +216,18 @@ static void scan(App *a)
         s_nBuilt = 2;
     }
     char dir[DSFL_PATH_MAX];
-    storage_path(dir, sizeof(dir), a->fileMode == 1 ? "midi" : a->fileMode == 2 ? "templates" : "projects");
+    const char *sub = a->fileMode == 1 ? "midi" : a->fileMode == 2 ? "templates" : "projects";
+    for (int root2 = 0; root2 < 2; root2++) {
+    if (!root2) storage_path(dir, sizeof(dir), sub);
+    else if (!storage_alt_path(dir, sizeof(dir), sub)) break;
     DIR *d = opendir(dir);
-    if (!d) return;
+    if (!d) continue;
     struct dirent *e;
     while ((e = readdir(d)) && s_nf < MAXF) {
         const char *n = e->d_name;
         if (n[0] == '.') continue;
         if (want(a->fileMode, n)) {
-            snprintf(s_files[s_nf++], sizeof(s_files[0]), "%s", n);
+            if (!listed(n)) snprintf(s_files[s_nf++], sizeof(s_files[0]), "%s", n);
             continue;
         }
         if (a->fileMode != 0 || strchr(n, '.')) continue;
@@ -227,10 +237,15 @@ static void scan(App *a)
         if (!d2) continue;
         struct dirent *e2;
         while ((e2 = readdir(d2)) && s_nf < MAXF)
-            if (want(0, e2->d_name) && strlen(n) + strlen(e2->d_name) < 46) snprintf(s_files[s_nf++], sizeof(s_files[0]), "%s/%s", n, e2->d_name);
+            if (want(0, e2->d_name) && strlen(n) + strlen(e2->d_name) < 46) {
+                char both[48];
+                snprintf(both, sizeof(both), "%s/%s", n, e2->d_name);
+                if (!listed(both)) snprintf(s_files[s_nf++], sizeof(s_files[0]), "%s", both);
+            }
         closedir(d2);
     }
     closedir(d);
+    }
     for (int i = s_nBuilt + 1; i < s_nf; i++)
         for (int j = i; j > s_nBuilt && file_cmp(s_files[j - 1], s_files[j]) > 0; j--) {
             char t[48];
@@ -291,7 +306,9 @@ void files_input(App *a, In *in)
         }
         static Project p;
         char path[DSFL_PATH_MAX + 64], err[80];
-        snprintf(path, sizeof(path), "%s/midi/%s", storage_root(), f);
+        char rel[DSFL_PATH_MAX];
+        snprintf(rel, sizeof(rel), "midi/%s", f);
+        storage_find(path, sizeof(path), rel);
         if (midi_import(&p, path, NULL, err, sizeof(err))) {
             audio_stop();
             audio_replace_project(&p);
@@ -350,7 +367,7 @@ static const HelpPage k_help[] = {
         { { "\x12  \x13", "Tap: next / previous window" }, { "\x11", "Play / stop" }, { "\x1D", "Pattern or song mode" },
           { "\x1C", "Menu: new, open, save, export, MIDI, settings" }, { "\x12+\x0F", "Undo" }, { "\x13+\x0F", "Redo" },
           { "\x10", "Options for what's under the cursor" }, { "\x06", "Turns the knob under the cursor (see Knobs)" },
-          { "Vita", "Tap / drag on screen, rear touch = L or R" } } },
+          { "Vita", "Tap / drag on screen, back pad = L / R (Settings > Touch)" } } },
     { "Browser", "Find sounds and load them.",
         { { "\x18\x19", "Move through the list" }, { "\x1B  \x1A", "Open / close a folder" },
           { "\x0E", "Load the sound in a new channel" }, { "\x10", "On a folder: load it as a drum kit" },

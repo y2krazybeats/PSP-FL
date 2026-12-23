@@ -105,7 +105,9 @@ void act_new_from(App *a, int which, const char *tmpl)
     static Project p;
     if (tmpl) {
         char path[DSFL_PATH_MAX + 64];
-        snprintf(path, sizeof(path), "%s/templates/%s", storage_root(), tmpl);
+        char rel[DSFL_PATH_MAX];
+        snprintf(rel, sizeof(rel), "templates/%s", tmpl);
+        storage_find(path, sizeof(path), rel);
         ProjectResult r = project_load(&p, path);
         if (r != PRJ_OK && r != PRJ_LOADED_BACKUP) {
             char m[72];
@@ -210,7 +212,7 @@ void act_collect(App *a, const char *name)
             }
         }
         if (!reuse) {
-            snprintf(from, sizeof(from), "%s/%s", storage_root(), orig[c]);
+            storage_find(from, sizeof(from), orig[c]);
             snprintf(to, sizeof(to), "%s/%s", storage_root(), rel);
             if (!copy_file(from, to)) {
                 failed++;

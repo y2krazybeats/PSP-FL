@@ -265,7 +265,7 @@ static int kit_role(const char *n)
 int act_load_kit(App *a, const char *dir)
 {
     char full[DSFL_PATH_MAX + 16];
-    snprintf(full, sizeof(full), "%s/%s", storage_root(), dir);
+    storage_find(full, sizeof(full), dir);
     DIR *d = opendir(full);
     if (!d) {
         app_status(a, "Can't open that folder");
@@ -493,7 +493,9 @@ void act_open(App *a, const char *file)
 {
     static Project p;
     char path[DSFL_PATH_MAX + 16];
-    snprintf(path, sizeof(path), "%s/projects/%s", storage_root(), file);
+    char rel[DSFL_PATH_MAX];
+    snprintf(rel, sizeof(rel), "projects/%s", file);
+    storage_find(path, sizeof(path), rel);
     ProjectResult r = project_load(&p, path);
     if (r != PRJ_OK && r != PRJ_LOADED_BACKUP) {
         char msg[72];
@@ -639,7 +641,7 @@ void act_audio_clip(App *a, const char *path)
 void act_wavetable(App *a, const char *path, int osc)
 {
     char full[DSFL_PATH_MAX + 32];
-    snprintf(full, sizeof(full), "%s/%s", storage_root(), path);
+    storage_find(full, sizeof(full), path);
     WavSample w;
     WavResult r = wav_load(full, 16u * 1024 * 1024, &w);
     if (r != WAV_OK) {

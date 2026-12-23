@@ -96,24 +96,32 @@ static void list_dir(const char *rel, int depth, int root)
     if (!e) return;
     int n = 0;
     char full[PATHN + 32];
-    storage_path(full, sizeof(full), rel);
-    DIR *d = opendir(full);
-    if (!d) {
+    /* Both the app's own folder and (on Vita) the PSP version's folder, merged by name. */
+    for (int root2 = 0; root2 < 2; root2++) {
+        if (!root2) storage_path(full, sizeof(full), rel);
+        else if (!storage_alt_path(full, sizeof(full), rel)) break;
+        DIR *d = opendir(full);
+        if (!d) continue;
+        struct dirent *de;
+        while ((de = readdir(d)) && n < 160) {
+            if (de->d_name[0] == '.') continue;
+            char p[PATHN * 2];
+            snprintf(p, sizeof(p), "%s/%s", full, de->d_name);
+            struct stat st;
+            int isd = stat(p, &st) == 0 && S_ISDIR(st.st_mode);
+            if (!isd && !is_wav(de->d_name)) continue;
+            int dup = 0;
+            for (int i = 0; i < n && !dup; i++) dup = e[i].dir == isd && !strcmp(e[i].name, de->d_name);
+            if (dup) continue;
+            snprintf(e[n].name, sizeof(e[n].name), "%s", de->d_name);
+            e[n++].dir = (uint8_t)isd;
+        }
+        closedir(d);
+    }
+    if (!n) {
         free(e);
         return;
     }
-    struct dirent *de;
-    while ((de = readdir(d)) && n < 160) {
-        if (de->d_name[0] == '.') continue;
-        char p[PATHN * 2];
-        snprintf(p, sizeof(p), "%s/%s", full, de->d_name);
-        struct stat st;
-        int isd = stat(p, &st) == 0 && S_ISDIR(st.st_mode);
-        if (!isd && !is_wav(de->d_name)) continue;
-        snprintf(e[n].name, sizeof(e[n].name), "%s", de->d_name);
-        e[n++].dir = (uint8_t)isd;
-    }
-    closedir(d);
     qsort(e, (size_t)n, sizeof(Ent), ent_cmp);
     for (int i = 0; i < n; i++) {
         char p[PATHN];
@@ -149,10 +157,16 @@ static int known(uint32_t h)
         if (s_known[i] == h) return 1;
     return 0;
 }
+static void rec_scan_in(const char *full, const char *rel, int depth);
 static void rec_scan(const char *rel, int depth)
 {
     char full[PATHN + 32];
     storage_path(full, sizeof(full), rel);
+    rec_scan_in(full, rel, depth);
+    if (storage_alt_path(full, sizeof(full), rel)) rec_scan_in(full, rel, depth);
+}
+static void rec_scan_in(const char *full, const char *rel, int depth)
+{
     DIR *d = opendir(full);
     if (!d) return;
     struct dirent *de;
@@ -164,10 +178,13 @@ static void rec_scan(const char *rel, int depth)
         struct stat st;
         if (stat(p, &st)) continue;
         if (S_ISDIR(st.st_mode)) {
-            if (depth < 3) rec_scan(r, depth + 1);
+            if (depth < 3) rec_scan_in(p, r, depth + 1);
             continue;
         }
         if (!is_wav(de->d_name)) continue;
+        int seen = 0;
+        for (int i = 0; i < s_nrec && !seen; i++) seen = !strcmp(s_rec[i].path, r);
+        if (seen) continue;
         long t = (long)st.st_mtime;
         if (s_compare && !known(path_hash(r))) t = 0x7FFFFFFF;
         int at = s_nrec < 24 ? s_nrec : 24;
@@ -283,14 +300,21 @@ static void rebuild(void)
             break;
         case R_SONGS: {
             char full[PATHN];
-            storage_path(full, sizeof(full), "projects");
-            DIR *d = opendir(full);
-            struct dirent *de;
-            while (d && (de = readdir(d))) {
-                const char *dot = strrchr(de->d_name, '.');
-                if (de->d_name[0] != '.' && dot && !strcasecmp(dot, ".dsfl")) push(N_SONG, 1, r, de->d_name, de->d_name, 0);
+            int first = s_count;
+            for (int root2 = 0; root2 < 2; root2++) {
+                if (!root2) storage_path(full, sizeof(full), "projects");
+                else if (!storage_alt_path(full, sizeof(full), "projects")) break;
+                DIR *d = opendir(full);
+                struct dirent *de;
+                while (d && (de = readdir(d))) {
+                    const char *dot = strrchr(de->d_name, '.');
+                    if (de->d_name[0] == '.' || !dot || strcasecmp(dot, ".dsfl")) continue;
+                    int dup = 0;
+                    for (int i = first; i < s_count && !dup; i++) dup = !strcmp(s_n[i].path, de->d_name);
+                    if (!dup) push(N_SONG, 1, r, de->d_name, de->d_name, 0);
+                }
+                if (d) closedir(d);
             }
-            if (d) closedir(d);
             break;
         }
         }
@@ -576,7 +600,7 @@ void br_input(App *a, In *in)
         n = &s_n[a->brSel];
         if (n->kind == N_WAV) {
             char p[PATHN + 32], err[48];
-            storage_path(p, sizeof(p), n->path);
+            storage_find(p, sizeof(p), n->path);
             if (!a->tr.playing || 1) audio_preview_file(p, err, sizeof(err));
         } else audio_preview_stop();
         s_idle = -1;

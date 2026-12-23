@@ -27,7 +27,10 @@ Updating (keeps everything you made)
   one of the stock Y2KRAZY kits, that one file goes back to stock.
   Never delete the old PSPFL folder first - that's where your songs are.
   PS Vita: install the new .vpk over the old one in VitaShell. Your
-  stuff lives in ux0:data/PSPFL and isn't touched.
+  stuff lives in ux0:data/PSPFL and isn't touched. If you also have the
+  PSP version in Adrenaline (ux0:pspemu/PSP/GAME/PSPFL), the Vita app
+  shows its kits, samples and songs too - no copying needed. It only
+  reads them; saving a song writes it to ux0:data/PSPFL.
 
 Adding your sounds
   In PSP-FL press SELECT > "USB: add sounds" and plug the PSP into your PC.

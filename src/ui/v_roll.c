@@ -611,6 +611,9 @@ void roll_input(App *a, In *in)
                 act_select_channel(a, ch);
                 app_status(a, p->ch[ch].name);
             }
+            /* nothing to move: left / right still move the cursor */
+            if (in->rep & BT_RIGHT) a->prTick = a->prTick + a->prSnap >= pt ? 0 : a->prTick + a->prSnap;
+            if (in->rep & BT_LEFT) a->prTick = a->prTick - a->prSnap < 0 ? pt - a->prSnap : a->prTick - a->prSnap;
         }
         if (in->down & BT_CRO && under >= 0) {
             hist_push(a);
