@@ -204,7 +204,18 @@ static void glyph_box(Surf *s, int x, int y, const char *t)
 {
     int w = gfx_text_w(F_SMALL, t) + 6;
     gfx_round_aa(s, x, y, w, 11, 3, C_BADGE);
-    gfx_text(s, F_SMALL, x + 3, y - 1, t, HEXC(0xE6EBEE));
+    gfx_text(s, F_SMALL, x + 3, y, t, HEXC(0xE6EBEE)); /* letters centred in the badge: 2 px above and below */
+}
+
+/* a key badge of a fixed width (so L, R and START line up as equal boxes), text centred by ink */
+int ui_key_badge_w(void) { return gfx_text_w(F_SMALL, "START") + 6; }
+void ui_key_badge(Surf *s, int x, int y, int w, const char *t)
+{
+    gfx_round_aa(s, x, y, w, 11, 3, C_BADGE);
+    int l, r;
+    ui_ink(F_SMALL, t, &l, &r);
+    gfx_text(s, F_SMALL, x + (w - (r - l)) / 2 - l, y, t, HEXC(0xE6EBEE)); /* letters: 2 px gap above and below */
+    audit_obj(x, y, w, 11, "(key badge)");
 }
 
 static void blit_mask(Surf *s, int x, int y, const uint8_t *m, Col c)

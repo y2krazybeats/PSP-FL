@@ -144,6 +144,8 @@ void ui_frame_present(App *a);
 void ui_text(Surf *s, const FFont *f, int x, int y, int maxw, const char *t, Col c);
 void ui_text_c(Surf *s, const FFont *f, int x, int w, int y, const char *t, Col c);
 void ui_ink(const FFont *f, const char *t, int *l, int *r);
+int ui_key_badge_w(void);
+void ui_key_badge(Surf *s, int x, int y, int w, const char *t);
 void ui_text_r(Surf *s, const FFont *f, int xr, int y, int maxw, const char *t, Col c);
 void ui_text_box(Surf *s, const FFont *f, int x, int y, int w, int h, const char *t, Col c, int align);
 const char *ui_fit(const FFont *f, const char *t, int maxw);

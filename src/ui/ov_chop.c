@@ -363,17 +363,19 @@ void chop_draw(App *a, Surf *s)
     if (l) gfx_vline(s, WX + (int)((uint64_t)s_cur * (WW - 1) / l), OVY, OVH, HEXC(0xFFFFFF));
 
     /* three mode buttons: same layout in each - key badge at a fixed inset, label centred on the button */
-    static const char *const key[3] = { "\x12", "\x13", "\x1D" };
+    static const char *const key[3] = { "L", "R", "START" };
     char tb[24];
     snprintf(tb, sizeof(tb), "Timed  %s", k_tname[s_timed]);
     const char *lb[3] = { "Auto chop", tb, s_tillEnd ? "Till end  on" : "Till end  off" };
     for (int i = 0; i < 3; i++) {
         int bx = i == 2 ? WX + WW - BW : WX + i * (BW + BG);
         ui_btn(s, bx, BY, BW, BH, "", 0, 0);
-        int gl, gr;
-        ui_ink(F_SMALL, key[i], &gl, &gr);
-        ui_text(s, F_SMALL, bx + 5 - gl, BY + 2, gr + 1, key[i], C_TEXT);
-        ui_text_box(s, F_SMALL, bx, BY, BW, BH, lb[i], i == 2 && s_tillEnd ? HEXC(0xFFC27A) : C_TEXT, AL_C);
+        /* same-size badge in every button, centred top to bottom; the label is centred in the space
+           right of the badge, so all three buttons are built the same way */
+        int kw = ui_key_badge_w(), kx = bx + 4, ky = BY + (BH - 11) / 2;
+        ui_key_badge(s, kx, ky, kw, key[i]);
+        int ax = kx + kw, aw = bx + BW - 4 - ax;
+        ui_text_box(s, F_SMALL, ax, BY, aw, BH, lb[i], i == 2 && s_tillEnd ? HEXC(0xFFC27A) : C_TEXT, AL_C);
     }
 
     /* key map: 2 rows x 4 columns; badges right-aligned on one column so every label starts in line */
