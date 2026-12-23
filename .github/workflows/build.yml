@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   psp:
     runs-on: ubuntu-latest
@@ -22,6 +25,7 @@ jobs:
         with:
           files: builds/released/*.zip
           body_path: CHANGELOG.md
+          prerelease: ${{ contains(github.ref_name, '-test') }}
 
   vita:
     runs-on: ubuntu-latest
@@ -36,6 +40,11 @@ jobs:
         with:
           name: PSP-FL-Vita
           path: build-vita/PSP-FL.vpk
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build-vita/PSP-FL.vpk
+          prerelease: ${{ contains(github.ref_name, '-test') }}
 
   simulator:
     runs-on: ubuntu-latest
