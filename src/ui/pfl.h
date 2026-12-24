@@ -7,7 +7,7 @@
 #include "theme.h"
 #include "plat.h"
 
-#define PFL_VERSION "1.1"
+#define PFL_VERSION "1.1.1"
 
 typedef enum { SC_BROWSER = 0, SC_RACK, SC_ROLL, SC_PLAYLIST, SC_MIXER, SC_COUNT } Screen;
 

@@ -152,6 +152,34 @@ int engine_mix_audible(const Project *p, int t)
     return 1;
 }
 
+/* Sound paths in a song are always inside the PSPFL folder. Anything else (an absolute path, a ".."
+   folder) didn't come from the app, and a song can come from anyone. */
+int engine_path_ok(const char *p)
+{
+    if (p[0] == '/' || p[0] == '\\') return 0;
+    for (const char *q = p; *q; q++) {
+        if ((unsigned char)*q < 32 || *q == ':') return 0;
+        if ((q == p || q[-1] == '/' || q[-1] == '\\') && q[0] == '.' && q[1] == '.' && (!q[2] || q[2] == '/' || q[2] == '\\')) return 0;
+    }
+    return 1;
+}
+
+/* Keeps what's after the app's own folder in a full path; empties a path that points anywhere else. */
+void engine_path_clean(char *path)
+{
+    if (engine_path_ok(path)) return;
+    static const char *own[] = { "/PSPFL/", "/PSP-FL/", "/DSFL/" };
+    for (unsigned i = 0; i < sizeof(own) / sizeof(own[0]); i++) {
+        const char *in = strstr(path, own[i]);
+        if (!in) continue;
+        in += strlen(own[i]);
+        memmove(path, in, strlen(in) + 1);
+        if (engine_path_ok(path)) return;
+        break;
+    }
+    path[0] = 0;
+}
+
 int engine_clamp_bpm(int bpm)
 {
     if (bpm < DSFL_BPM_MIN) return DSFL_BPM_MIN;

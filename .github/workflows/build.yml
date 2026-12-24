@@ -55,6 +55,10 @@ jobs:
       - run: |
           for s in tour settings snap v11 v12 touch v13 plug quad gbins vita; do bash tools/run_sim.sh tools/s_$s.txt shots_$s | tee out.txt; grep -q "overlaps: 0 | cut / off-screen text: 0" out.txt; done
       - run: gcc -O1 -std=gnu11 -Isrc/core -Isrc/syrum -Isrc/plat -Isrc/ui tests/gb_test.c src/core/gb.c src/core/mixer.c src/core/engine.c -lm -o gb_test && ./gb_test
+      - name: safety tests (tampered songs, share page code)
+        run: |
+          gcc -g -O1 -fsanitize=address,undefined -fno-sanitize-recover -std=gnu11 -w -Isrc/core -Isrc/syrum -Isrc/plat -Isrc/ui tests/security_test.c src/core/*.c src/syrum/*.c src/plat/plat_host.c -lm -o security_test && ./security_test
+          bash tests/share_test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

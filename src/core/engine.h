@@ -211,6 +211,8 @@ void engine_pattern_delete(Project *p, int pat);
 int engine_channel_audible(const Project *p, int ch);
 int engine_mix_audible(const Project *p, int track);
 int engine_clamp_bpm(int bpm);
+int engine_path_ok(const char *path);
+void engine_path_clean(char *path);
 int engine_clamp_pitch(int semis);
 
 int engine_note_add(Project *p, const Note *n);

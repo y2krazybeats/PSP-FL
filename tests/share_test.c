@@ -13,6 +13,8 @@ int main(int argc, char **argv)
         puts("share_start failed");
         return 1;
     }
+    printf("code %s\n", share_code());
+    fflush(stdout);
     for (int i = 0; i < secs * 200; i++) {
         share_poll();
         usleep(5000);

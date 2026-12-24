@@ -12,10 +12,14 @@
 #include <unistd.h>
 #include "share.h"
 #include "storage.h"
+#include "plat.h"
 
 #define MAXC 3
 #define REQ_MAX 2048
 #define CHUNK 16384
+#define IDLE_US 15000000u  /* a phone that stops talking gives its place back */
+#define WRONG_MAX 10       /* wrong codes before the page pauses */
+#define PAUSE_US 60000000u
 
 enum { C_FREE = 0, C_READ, C_SEND };
 
@@ -26,7 +30,7 @@ typedef struct {
     char *mem;
     int memLen, memPos;
     FILE *f;
-    uint32_t left;
+    uint32_t left, at;
 } Client;
 
 static int s_ls = -1;
@@ -34,6 +38,9 @@ static Client s_c[MAXC];
 static unsigned s_files;
 static char s_last[64];
 static uint8_t s_buf[CHUNK];
+static char s_code[SHARE_CODE + 1];
+static int s_wrong, s_paused;
+static uint32_t s_pause;
 
 static void cl_close(Client *c)
 {
@@ -44,9 +51,23 @@ static void cl_close(Client *c)
     c->fd = -1;
 }
 
+const char *share_code(void) { return s_code; }
+
+/* A new code every time the window opens. */
+static void new_code(void)
+{
+    static uint32_t seed;
+    seed = (seed ^ plat_us()) * 2654435761u + 0x9E3779B9u;
+    uint32_t v = seed ^ (seed >> 15);
+    for (int i = 0; i < SHARE_CODE; i++, v /= 10) s_code[i] = (char)('0' + v % 10);
+    s_code[SHARE_CODE] = 0;
+    s_wrong = s_paused = 0;
+}
+
 int share_start(int port)
 {
     share_stop();
+    new_code();
     for (int i = 0; i < MAXC; i++) {
         memset(&s_c[i], 0, sizeof(s_c[i]));
         s_c[i].fd = -1;
@@ -185,16 +206,14 @@ static void list_section(Buf *b, const char *dir, const char *title, const char 
         long kb = stat(p, &st) == 0 ? (long)(st.st_size / 1024) : 0;
         html_escape(names[i], esc, sizeof(esc));
         url_encode(names[i], enc, sizeof(enc));
-        snprintf(line, sizeof(line), "<a class=r href=\"/f/%s/%s\" download><b>%s</b>%s<i>%ld KB</i></a>", dir, enc, icon, esc, kb);
+        snprintf(line, sizeof(line), "<a class=r href=\"/%s/f/%s/%s\" download><b>%s</b>%s<i>%ld KB</i></a>", s_code, dir, enc, icon, esc, kb);
         put(b, line);
     }
     put(b, "</div>");
 }
 
-static char *page(int *len)
-{
-    Buf b = { 0, 0, 0 };
-    put(&b, "<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\">"
+static const char *k_head =
+            "<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\">"
             "<title>PSP-FL</title><style>"
             "body{margin:0;background:#2b3236;font:15px/1.35 Verdana,Arial,sans-serif;color:#dfe6ea;padding:12px}"
             ".h{display:flex;align-items:center;gap:8px;margin:2px 0 12px}.h b{font-size:20px}.h small{color:#9aa6ad}"
@@ -205,10 +224,28 @@ static char *page(int *len)
             ".r{display:flex;gap:10px;align-items:center;padding:12px 10px;color:#dfe6ea;text-decoration:none;border-bottom:1px solid #2a3236}"
             ".r:active{background:#55626a}.r b{color:#f7a445;font-size:12px;width:34px}.r i{margin-left:auto;color:#9aa6ad;font-style:normal;font-size:12px}"
             ".e{color:#9aa6ad;padding:4px 10px}.f{color:#7e8a92;font-size:12px}"
-            "</style></head><body><div class=h><div class=dot></div><b>PSP-FL</b><small>tap a file to save it</small></div>");
+            "</style></head><body><div class=h><div class=dot></div><b>PSP-FL</b><small>";
+
+static char *page(int *len)
+{
+    Buf b = { 0, 0, 0 };
+    put(&b, k_head);
+    put(&b, "tap a file to save it</small></div>");
     list_section(&b, "exports", "Exports (WAV)", ".wav", "WAV");
     list_section(&b, "projects", "Songs (.dsfl)", ".dsfl", "SONG");
     put(&b, "<p class=f>Your PSP shares these while the Share window is open. Close it on the PSP when you're done.</p></body></html>");
+    *len = b.n;
+    return b.b;
+}
+
+static char *ask_page(int *len, const char *why)
+{
+    Buf b = { 0, 0, 0 };
+    put(&b, k_head);
+    put(&b, "type the code from the PSP</small></div><form class=w action=\"/\" style=padding:14px><p style=margin-top:0>");
+    put(&b, why);
+    put(&b, "</p><input name=c inputmode=numeric autocomplete=off maxlength=4 autofocus style=\"font-size:26px;width:5em;text-align:center\"> "
+            "<button style=\"font-size:20px;padding:6px 16px\">Open</button></form></body></html>");
     *len = b.n;
     return b.b;
 }
@@ -246,6 +283,7 @@ static void respond_file(Client *c, const char *dir, const char *name)
     int hl = snprintf(h, sizeof(h),
         "HTTP/1.0 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: %ld\r\n"
         "Content-Disposition: attachment; filename=\"%s\"\r\nConnection: close\r\n\r\n", sz, name);
+    if (hl >= (int)sizeof(h)) hl = (int)sizeof(h) - 1;
     c->mem = (char *)malloc((size_t)hl);
     if (!c->mem) {
         fclose(f);
@@ -276,7 +314,41 @@ static void handle_req(Client *c)
     memcpy(path, sp + 1, (size_t)l);
     path[l] = 0;
     char *q = strchr(path, '?');
-    if (q) *q = 0;
+    if (q) *q++ = 0;
+    if (s_paused && plat_us() - s_pause > PAUSE_US) s_paused = 0, s_wrong = 0;
+    /* everything lives under /CODE/ : it's in the QR code, or typed in on the front page */
+    int typed = !strcmp(path, "/") && q && !strncmp(q, "c=", 2);
+    const char *got = typed ? q + 2 : path + 1;
+    int digits = 0;
+    while (got[digits] >= '0' && got[digits] <= '9') digits++;
+    int right = !s_paused && digits == SHARE_CODE && !memcmp(got, s_code, SHARE_CODE) && (!got[digits] || got[digits] == '/' || typed);
+    if (!right) {
+        int tried = !s_paused && (typed || digits == SHARE_CODE);
+        if (tried && ++s_wrong >= WRONG_MAX) s_paused = 1, s_pause = plat_us();
+        if (typed || digits || !strcmp(path, "/")) {
+            int n;
+            char *b = ask_page(&n, s_paused ? "Too many wrong codes. Try again in a minute." : tried ? "That code isn't right. Look at the PSP's screen." : "It's on the PSP's screen, next to the QR code.");
+            if (!b) cl_close(c);
+            else respond_mem(c, "200 OK", "text/html; charset=utf-8", b, n);
+            free(b);
+            return;
+        }
+        respond_mem(c, "404 Not Found", "text/plain", "Not found", 9);
+        return;
+    }
+    if (typed || !got[digits]) {
+        char h[160];
+        int hl = snprintf(h, sizeof(h), "HTTP/1.0 302 Found\r\nLocation: /%s/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", s_code);
+        c->mem = (char *)malloc((size_t)hl);
+        if (!c->mem) {
+            cl_close(c);
+            return;
+        }
+        memcpy(c->mem, h, (size_t)hl);
+        c->memLen = hl, c->memPos = 0, c->state = C_SEND;
+        return;
+    }
+    memmove(path, path + 1 + SHARE_CODE, strlen(path + 1 + SHARE_CODE) + 1);
     if (!strcmp(path, "/")) {
         int n;
         char *b = page(&n);
@@ -305,6 +377,9 @@ static void handle_req(Client *c)
 void share_poll(void)
 {
     if (s_ls < 0) return;
+    uint32_t now = plat_us();
+    for (int i = 0; i < MAXC; i++)
+        if (s_c[i].state != C_FREE && now - s_c[i].at > IDLE_US) cl_close(&s_c[i]);
     fd_set rd, wr;
     FD_ZERO(&rd);
     FD_ZERO(&wr);
@@ -332,6 +407,7 @@ void share_poll(void)
                 memset(&s_c[slot], 0, sizeof(s_c[slot]));
                 s_c[slot].fd = fd;
                 s_c[slot].state = C_READ;
+                s_c[slot].at = now;
             }
         }
     }
@@ -354,7 +430,7 @@ void share_poll(void)
                     cl_close(c);
                     continue;
                 }
-                c->memPos += w;
+                c->memPos += w, c->at = now;
                 continue;
             }
             if (c->f && c->left) {
@@ -370,7 +446,7 @@ void share_poll(void)
                     continue;
                 }
                 if ((size_t)w < got) fseek(c->f, (long)w - (long)got, SEEK_CUR);
-                c->left -= (uint32_t)w;
+                c->left -= (uint32_t)w, c->at = now;
                 continue;
             }
             cl_close(c);
