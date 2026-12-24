@@ -277,6 +277,7 @@ int jam_key_set(Project *p, int key, const uint8_t *d, uint32_t n, const char *l
         for (int k = 0; k < l; k++) path[k] = (char)r8(&r);
         memset(c.samplePath, 0, sizeof(c.samplePath));
         snprintf(c.samplePath, sizeof(c.samplePath), "%s", local ? local : path);
+        if (!engine_path_ok(c.samplePath)) c.samplePath[0] = 0;
         int ns = (int)r8(&r);
         if (ns > DSFL_SLICES) return 0;
         for (int k = 0; k < DSFL_SLICES; k++) c.slice[k] = k < ns ? r32(&r) : 0;
@@ -558,7 +559,7 @@ static void offer(Jam *j, int ch)
     const Channel *c = &j->p->ch[ch];
     uint64_t h = 0;
     uint32_t size = 0;
-    if (!has_file(c) || !c->samplePath[0]) return;
+    if (!has_file(c) || !c->samplePath[0] || !engine_path_ok(c->samplePath)) return;
     if (!j->ops->file_id(j->u, c->samplePath, &h, &size) || !size || size > JAM_BLOB_MAX) return;
     int slot = -1;
     for (int i = 0; i < DSFL_CHANNELS; i++) {
@@ -672,14 +673,6 @@ static void uploads(Jam *j)
 
 /* ---- receiving ---- */
 
-static int path_ok(const char *p)
-{
-    if (!p[0] || p[0] == '/' || p[0] == '\\' || strchr(p, ':') || strstr(p, "..")) return 0;
-    for (const char *q = p; *q; q++)
-        if ((unsigned char)*q < 32) return 0;
-    return 1;
-}
-
 static const char *base_of(const char *p)
 {
     const char *b = p;
@@ -711,7 +704,7 @@ static const char *localize(Jam *j, int ch, const uint8_t *d, uint32_t n)
     snprintf(j->snd[ch].wire, DSFL_PATH_MAX, "%s", path);
     char *lo = j->snd[ch].local;
     memset(lo, 0, DSFL_PATH_MAX);
-    if (path_ok(path) && j->ops->file_id(j->u, path, &mh, &ms) && mh == h && ms == size) snprintf(lo, DSFL_PATH_MAX, "%s", path);
+    if (engine_path_ok(path) && path[0] && j->ops->file_id(j->u, path, &mh, &ms) && mh == h && ms == size) snprintf(lo, DSFL_PATH_MAX, "%s", path);
     else if (!size || size > JAM_BLOB_MAX) j->snd[ch].missing = 2;
     else if (!j->ops->blob_have(j->u, h, size, base_of(path), lo)) {
         lo[0] = 0;
@@ -806,7 +799,7 @@ static void on_members(Jam *j, const uint8_t *b, uint32_t n)
         char nm[JAM_NAME + 1];
         for (int i = 0; i < JAM_NAME; i++) nm[i] = (char)(b[1 + i] && (b[1 + i] < 32 || b[1 + i] > 126) ? '?' : b[1 + i]);
         nm[JAM_NAME] = 0;
-        int used = b[0] & 1, on = (b[0] >> 1) & 1, same = m->used && !strcmp(m->name, nm);
+        int used = (b[0] & JM_USED) != 0, on = (b[0] & JM_ONLINE) != 0, same = m->used && !strcmp(m->name, nm);
         if (s != j->slot && j->state == JAM_LIVE && j->met) {
             if (used && on && !same) event(j, JEV_JOINED, nm);
             else if (used && on && !m->online) event(j, JEV_BACK, nm);
@@ -816,8 +809,22 @@ static void on_members(Jam *j, const uint8_t *b, uint32_t n)
         if (!same) memset(m, 0, sizeof(*m)), m->ch = 0xFF;
         memcpy(m->name, nm, sizeof(nm));
         m->used = (uint8_t)used, m->online = (uint8_t)on;
+        if (b[0] & JM_HOST) j->host = (uint8_t)s;
+        j->locked = (b[0] & JM_LOCKED) != 0;
     }
     j->met = 1;
+}
+
+int jam_is_host(const Jam *j) { return j->host == j->slot; }
+void jam_lock(Jam *j, int on)
+{
+    uint8_t *b = j->state == JAM_LIVE && jam_is_host(j) ? msg(j, JC_LOCK, 1) : NULL;
+    if (b) b[0] = (uint8_t)(on != 0);
+}
+void jam_kick(Jam *j, int slot)
+{
+    uint8_t *b = j->state == JAM_LIVE && jam_is_host(j) && slot != j->slot ? msg(j, JC_KICK, 1) : NULL;
+    if (b) b[0] = (uint8_t)slot;
 }
 
 static void on_blob(Jam *j, const uint8_t *b, uint32_t n)
@@ -829,7 +836,7 @@ static void on_blob(Jam *j, const uint8_t *b, uint32_t n)
     const char *name = NULL;
     for (int c = 0; c < DSFL_CHANNELS; c++)
         if (j->snd[c].on && j->snd[c].missing == 1 && j->snd[c].h == h && j->snd[c].size == size) name = base_of(j->snd[c].wire);
-    if (!name || off + (n - 16) > size) return;
+    if (!name || off > size || n - 16 > size - off) return;
     j->dlAt = j->now;
     j->dlGot = off + n - 16, j->dlSize = size;
     if (!j->ops->blob_put(j->u, h, size, name, off, b + 16, n - 16, local)) return;
@@ -948,8 +955,10 @@ static int on_msg(Jam *j, int type, const uint8_t *b, uint32_t n)
     case JS_BLOB: on_blob(j, b, n); break;
     case JS_CHECK:
         if (n >= 8 && j->state == JAM_LIVE && jg32(b) == j->lastSeq && jam_idle(j) && jg32(b + 4) != jam_digest(j)) {
-            /* should never happen; if it does, fetch the whole song again */
-            j->desync++;
+            /* should never happen; if it does, fetch the whole song again. Not more than once a minute:
+               the other side of this comparison is somebody else's word. */
+            if (j->desync && j->now - j->resyncAt < 60000) break;
+            j->desync++, j->resyncAt = j->now;
             j->lastSeq = 0;
             return 0;
         }

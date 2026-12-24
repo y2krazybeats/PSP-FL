@@ -37,7 +37,7 @@ typedef struct {
     void *u;
     int state, err, mode, fresh, ready, rebase, met;
     char name[JAM_NAME + 1], code[JAM_CODE + 1];
-    uint8_t token[JAM_TOKEN], slot;
+    uint8_t token[JAM_TOKEN], slot, host, locked;
     uint32_t epoch, lastSeq, now, lastRx, lastPing, lastPres, lastCheck;
     int rtt, clockOk, bestRtt;
     uint32_t clockOff;
@@ -63,7 +63,7 @@ typedef struct {
     uint32_t dlGot, dlSize, dlAt;
     uint8_t in[JAM_BUF], out[JAM_BUF];
     uint32_t inN, outN;
-    uint32_t bytesIn, bytesOut, sets, applied, moves, desync;
+    uint32_t bytesIn, bytesOut, sets, applied, moves, desync, resyncAt;
 } Jam;
 
 void jam_init(Jam *j, Project *p, const JamOps *ops, void *u);
@@ -78,6 +78,10 @@ void jam_play_all(Jam *j, int on, int song, int pat, int bar);
 int jam_idle(const Jam *j);
 uint32_t jam_digest(const Jam *j);
 int jam_missing(const Jam *j);
+/* Only the host can. Removing someone also locks the room. */
+int jam_is_host(const Jam *j);
+void jam_lock(Jam *j, int on);
+void jam_kick(Jam *j, int slot);
 
 void jam_blank(Project *p);
 int jam_key_set(Project *p, int key, const uint8_t *d, uint32_t n, const char *local);

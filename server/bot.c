@@ -87,7 +87,7 @@ static void cook(Project *p, int turn)
 int main(int argc, char **argv)
 {
     if (argc < 3) {
-        puts("jam_bot SERVER CODE [name]     e.g.  jam_bot 127.0.0.1 ABCDE");
+        puts("jam_bot SERVER CODE [name]     e.g.  jam_bot 127.0.0.1 ABCDEF");
         return 1;
     }
 #ifdef _WIN32
@@ -159,6 +159,6 @@ int main(int argc, char **argv)
         closesock(s);
         jam_disconnected(&j);
     }
-    puts(j.err == JE_NOROOM ? "No room with that code" : j.err == JE_FULL ? "That room is full" : j.err == JE_VERSION ? "Different PSP-FL version" : "The server said no");
+    puts(j.err == JE_NOROOM ? "No room with that code" : j.err == JE_FULL ? "That room is full" : j.err == JE_LOCKED ? "That room is locked" : j.err == JE_KICKED ? "The host removed me" : j.err == JE_VERSION ? "Different PSP-FL version" : "The server said no");
     return 1;
 }

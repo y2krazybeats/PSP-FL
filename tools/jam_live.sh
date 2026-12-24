@@ -20,5 +20,6 @@ for f in glob.glob(sys.argv[1] + "/*/shots/*.ppm"): Image.open(f).save(f[:-4] + 
 P
 for p in a b; do echo "== $p"; python3 tools/ui_audit.py $O/$p/shots || exit 1; cat $O/$p/err.log; done
 cat $O/server.log; cat $O/bot.log | head -30
-grep -q 'Vita kid' $O/bot.log || { echo 'they never met'; exit 1; }
+grep -q '3 players' $O/server.log || { echo 'they never met'; exit 1; }
+grep -q 'The host removed me' $O/bot.log || { echo 'remove did not work'; exit 1; }
 exit 0

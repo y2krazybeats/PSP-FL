@@ -46,7 +46,7 @@ static void cfg(int save)
             line[strcspn(line, "\r\n")] = 0;
             if (!strncmp(line, "name=", 5) && line[5]) snprintf(s_name, sizeof(s_name), "%.12s", line + 5);
             if (!strncmp(line, "server=", 7)) snprintf(s_server, sizeof(s_server), "%.63s", line + 7);
-            if (!strncmp(line, "code=", 5)) snprintf(s_code, sizeof(s_code), "%.5s", line + 5);
+            if (!strncmp(line, "code=", 5)) snprintf(s_code, sizeof(s_code), "%.6s", line + 5);
         }
     fclose(f);
 }
@@ -60,6 +60,8 @@ static int s_idAt;
 static int file_id(void *u, const char *path, uint64_t *h, uint32_t *size)
 {
     (void)u;
+    *h = 0, *size = 0;
+    if (!path[0] || !engine_path_ok(path)) return 0;
     for (int i = 0; i < IDS; i++)
         if (s_id[i].path[0] && !strcmp(s_id[i].path, path) && (s_id[i].size || s_id[i].gen == storage_gen())) {
             *h = s_id[i].h, *size = s_id[i].size;
@@ -88,6 +90,7 @@ static char s_rPath[DSFL_PATH_MAX];
 static int file_read(void *u, const char *path, uint32_t off, uint8_t *b, uint32_t n)
 {
     (void)u;
+    if (!engine_path_ok(path)) return 0;
     if (!s_rf || strcmp(s_rPath, path)) {
         if (s_rf) fclose(s_rf);
         char full[DSFL_PATH_MAX + 128];
@@ -127,7 +130,8 @@ static int blob_have(void *u, uint64_t h, uint32_t size, const char *name, char 
 
 static FILE *s_wf;
 static uint64_t s_wh, s_wv;
-static uint32_t s_wn;
+static uint32_t s_wn, s_got;
+#define GOT_MAX (128u * 1024 * 1024) /* sounds one jam may put on the Memory Stick */
 static int blob_put(void *u, uint64_t h, uint32_t size, const char *name, uint32_t off, const uint8_t *d, uint32_t n, char *local)
 {
     (void)u;
@@ -135,6 +139,8 @@ static int blob_put(void *u, uint64_t h, uint32_t size, const char *name, uint32
     storage_path(part, sizeof(part), "samples/Jam/_incoming.part");
     if (off == 0) {
         if (s_wf) fclose(s_wf);
+        s_wf = NULL;
+        if (size > GOT_MAX - s_got) return 0;
         storage_path(full, sizeof(full), "samples/Jam");
         mkdir(full, 0777);
         s_wf = fopen(part, "wb");
@@ -157,6 +163,7 @@ static int blob_put(void *u, uint64_t h, uint32_t size, const char *name, uint32
         remove(part);
         return 0;
     }
+    s_got += size;
     storage_changed();
     return 1;
 }
@@ -277,8 +284,14 @@ static void start(App *a, int join)
         return;
     }
     if (a->tr.playing) act_play_toggle(a);
+    /* friends can change everything, so keep the song as it is now, whoever starts the jam */
+    if (!save_copy(a, "_beforejam.dsfl")) {
+        snprintf(s_msg, sizeof(s_msg), "Couldn't keep a copy of your song - is the Memory Stick full?");
+        s_err = 1;
+        return;
+    }
     s_joining = join;
-    if (join) save_copy(a, "_beforejam.dsfl");
+    s_got = 0;
     uint8_t tok[JAM_TOKEN];
     uint32_t v = plat_us() ^ (uint32_t)(uintptr_t)s_j, k = a->frame * 2654435761u;
     for (int i = 0; i < JAM_TOKEN; i++) v = v * 1664525u + 1013904223u + k, tok[i] = (uint8_t)(v >> 24);
@@ -341,8 +354,9 @@ void jam_ui_tick(App *a)
     case JU_RUN: {
         int r = jnet_poll(s_j, s_ms);
         if (s_j->state == JAM_FAILED) {
-            static const char *k[] = { "The server closed the jam", "Different PSP-FL version - update both", "No room with that code", "That room is full (4)", "The server is full", "The server closed the jam" };
-            fail(a, k[s_j->err >= 0 && s_j->err <= 5 ? s_j->err : 0]);
+            static const char *k[] = { "The server closed the jam", "Different PSP-FL version - update both", "No room with that code", "That room is full (4)", "The server is full", "The server closed the jam",
+                "The host locked that room", "The host removed you from the jam" };
+            fail(a, k[s_j->err >= 0 && s_j->err <= JE_KICKED ? s_j->err : 0]);
             return;
         }
         if (r < 0) {
@@ -411,13 +425,16 @@ int jam_friend_on(int ch, Col *c)
 #define LIST_H (TITLE_H + 8 + J_N * ROW_H + 30)
 #define BW 112
 enum { J_START, J_JOIN, J_NAME, J_SERVER, J_WIFI, J_N };
-enum { R_PLAY, R_STOP, R_LEAVE, R_N };
+enum { R_PLAY, R_STOP, R_LEAVE, R_N, R_LOCK = R_N, R_MEM }; /* R_MEM + slot = a friend, for the host */
+static int s_kick = -1;
+static uint32_t s_kickAt;
 #define GREY HEXC(0xAEB9C0)
 
 void jam_open(App *a)
 {
     static int loaded;
     if (!loaded++) cfg(0);
+    s_kick = -1;
     if (!jam_on()) s_nProf = plat_net_profiles(s_profs, 8);
     if (s_prof >= s_nProf) s_prof = 0;
     s_sel = 0;
@@ -434,7 +451,7 @@ static const char *prof(void)
 static void list_draw(Surf *s)
 {
     static const char *k[J_N] = { "Start a jam with this song", "Join a friend's jam", "Your name", "Jam server", "Wi-Fi" };
-    static const char *h[J_N] = { "You get a 5-letter code to send to your friends", "Opens their song. Yours is kept as projects/_beforejam",
+    static const char *h[J_N] = { "You get a 6-letter code. A copy is kept as projects/_beforejam", "Opens their song. Yours is kept as projects/_beforejam",
         "What your friends see", "Same address for everyone. Longer ones go in PSPFL/jam.txt", "The networks saved in the PSP's own settings" };
     ui_dialog(s, JX, JY, JW, LIST_H, "Jam online");
     int y = JY + TITLE_H + 5;
@@ -458,33 +475,56 @@ static void member_text(App *a, const JamMember *m, int me, char *b, int n)
     else snprintf(b, (size_t)n, "%s: %s", k[m->scr < SC_COUNT ? m->scr : 1], m->scr == SC_PLAYLIST || m->scr == SC_MIXER ? (m->playing ? "playing" : "editing") : a->proj.ch[m->ch].name);
 }
 
+#define LOCK_Y 74
+
+static int can_kick(int i) { return s_j->state == JAM_LIVE && s_st == JU_RUN && jam_is_host(s_j) && i != s_j->slot && s_j->m[i].used; }
+
+/* Up and down: the buttons, the lock, then each friend the host could remove. */
+static void room_move(int d)
+{
+    int host = s_j->state == JAM_LIVE && s_st == JU_RUN && jam_is_host(s_j);
+    int k = s_sel < R_N ? 0 : s_sel;
+    s_kick = -1;
+    if (!host) return;
+    do {
+        k = k == 0 ? (d > 0 ? R_LOCK : R_MEM + JAM_SLOTS - 1) : k + d;
+        if (k < R_LOCK || k >= R_MEM + JAM_SLOTS) k = 0;
+    } while (k >= R_MEM && !can_kick(k - R_MEM));
+    s_sel = k;
+}
+
 static void room_draw(App *a, Surf *s)
 {
+    /* the friend left, or somebody else is the host now */
+    if ((s_sel >= R_MEM && !can_kick(s_sel - R_MEM)) || (s_sel == R_LOCK && !(s_j->state == JAM_LIVE && jam_is_host(s_j)))) s_sel = 0, s_kick = -1;
+    if (s_kick >= 0 && s_ms - s_kickAt > 4000) s_kick = -1;
     char b[96];
     ui_dialog(s, JX, JY, JW, ROOM_H, "Jam online");
     int live = s_st == JU_RUN && s_j->state == JAM_LIVE, x = JX + 10, y = JY + TITLE_H + 7, lw = 116;
     ui_text_box(s, F_SMALL, x, y, lw, 13, "Room code", GREY, AL_C);
     gfx_fill(s, x, y + 15, lw, 30, C_LCD);
     audit_border(x, y + 15, lw, 1, 0, "code box");
-    snprintf(b, sizeof(b), "%c %c %c %c %c", s_j->code[0] ? s_j->code[0] : '-', s_j->code[0] ? s_j->code[1] : '-', s_j->code[0] ? s_j->code[2] : '-',
-        s_j->code[0] ? s_j->code[3] : '-', s_j->code[0] ? s_j->code[4] : '-');
+    for (int i = 0; i < JAM_CODE; i++) b[i * 2] = s_j->code[0] ? s_j->code[i] : '-', b[i * 2 + 1] = i < JAM_CODE - 1 ? ' ' : 0;
     ui_text_box(s, F_TITLE, x, y + 15, lw, 30, b, C_ACCENT, AL_C);
     ui_text_box(s, F_SMALL, x, y + 50, lw, 13, "Send it to your friends.", GREY, AL_C);
-    ui_text_box(s, F_SMALL, x, y + 63, lw, 13, "PSP and Vita, up to 4.", GREY, AL_C);
+    int host = live && jam_is_host(s_j);
+    if (host) ui_btn(s, x, y + LOCK_Y, lw, 18, s_j->locked ? "Unlock the room" : "Lock the room", 0, s_sel == R_LOCK);
+    else ui_text_box(s, F_SMALL, x, y + LOCK_Y, lw, 18, s_j->locked ? "Locked by the host" : "PSP and Vita, up to 4", GREY, AL_C);
     int mx = x + lw + 12, mw = JX + JW - 10 - mx;
     for (int i = 0; i < JAM_SLOTS; i++) {
         int my = y + i * 24;
         const JamMember *m = &s_j->m[i];
-        gfx_fill(s, mx, my, mw, 22, HEXC(0x333C41));
+        gfx_fill(s, mx, my, mw, 22, s_sel == R_MEM + i ? HEXC(0x4A555C) : HEXC(0x333C41));
         if (!m->used) {
             ui_text_box(s, F_SMALL, mx + 14, my, mw - 20, 22, "free", HEXC(0x7E8A92), AL_L);
             continue;
         }
         gfx_fill(s, mx + 4, my + 5, 4, 12, m->online ? k_col[i] : HEXC(0x5A666D));
-        snprintf(b, sizeof(b), "%s%s", m->name, i == s_j->slot ? " (you)" : "");
+        snprintf(b, sizeof(b), "%s%s", m->name, i == s_j->slot ? " (you)" : i == s_j->host ? " (host)" : "");
         ui_text_box(s, F_SMALL, mx + 14, my, 92, 22, ui_fit(F_SMALL, b, 92), C_TEXT, AL_L);
         char t[64];
         member_text(a, m, i == s_j->slot, t, sizeof(t));
+        if (s_sel == R_MEM + i) snprintf(t, sizeof(t), s_kick == i ? "\x0E again: remove" : "\x0E remove");
         ui_text_box(s, F_SMALL, mx + 110, my, mw - 116, 22, ui_fit(F_SMALL, t, mw - 116), GREY, AL_R);
     }
     y += 4 * 24 + 4;
@@ -521,10 +561,29 @@ void jam_input(App *a, In *in)
         return;
     }
     if (jam_on()) {
-        if (s_sel >= R_N) s_sel = 0;
-        if (in->rep & BT_LEFT) s_sel = (s_sel + R_N - 1) % R_N;
-        if (in->rep & BT_RIGHT) s_sel = (s_sel + 1) % R_N;
+        if (in->rep & BT_UP) room_move(-1);
+        if (in->rep & BT_DOWN) room_move(1);
+        if ((in->rep & BT_LEFT) && s_sel < R_N) s_sel = (s_sel + R_N - 1) % R_N;
+        if ((in->rep & BT_RIGHT) && s_sel < R_N) s_sel = (s_sel + 1) % R_N;
         if (!(in->down & BT_CRO)) return;
+        if (s_sel == R_LOCK) {
+            jam_lock(s_j, !s_j->locked);
+            return;
+        }
+        if (s_sel >= R_MEM) {
+            int i = s_sel - R_MEM;
+            if (!can_kick(i)) return;
+            if (s_kick != i) {
+                s_kick = i, s_kickAt = s_ms;
+                return;
+            }
+            char m[72];
+            snprintf(m, sizeof(m), "%s removed - the room is locked now", s_j->m[i].name);
+            jam_kick(s_j, i);
+            s_kick = -1, s_sel = 0;
+            app_status(a, m);
+            return;
+        }
         if (s_sel == R_LEAVE) {
             jam_leave(s_j);
             if (s_st == JU_RUN) jnet_poll(s_j, s_ms);
@@ -566,7 +625,7 @@ void jam_typed(App *a, int what, const char *t)
             if (c >= 'A' && c <= 'Z') s_code[n++] = c;
         }
         if (n < JAM_CODE) {
-            snprintf(s_msg, sizeof(s_msg), "The room code is 5 letters");
+            snprintf(s_msg, sizeof(s_msg), "The room code is 6 letters");
             s_err = 1;
             return;
         }
@@ -586,6 +645,13 @@ int jam_touch(App *a, In *in)
     if (in->tx < JX || in->tx >= JX + JW || in->ty < JY || in->ty >= JY + h) f.down = BT_CIR;
     else if (jam_on()) {
         int gap = (JW - 20 - R_N * BW) / (R_N - 1);
+        int top = JY + TITLE_H + 7, host = s_j->state == JAM_LIVE && s_st == JU_RUN && jam_is_host(s_j);
+        if (host && in->tx >= JX + 10 && in->tx < JX + 126 && in->ty >= top + LOCK_Y && in->ty < top + LOCK_Y + 18) s_sel = R_LOCK, f.down = BT_CRO;
+        else if (in->tx >= JX + 138 && in->ty >= top && in->ty < top + JAM_SLOTS * 24) {
+            int i = (in->ty - top) / 24;
+            if (can_kick(i)) s_sel = R_MEM + i, f.down = BT_CRO;
+        }
+        if (f.down) jam_input(a, &f);
         if (in->ty < JY + ROOM_H - 30) return 1;
         for (int i = 0; i < R_N; i++)
             if (in->tx >= JX + 10 + i * (BW + gap) && in->tx < JX + 10 + i * (BW + gap) + BW) s_sel = i, f.down = BT_CRO;

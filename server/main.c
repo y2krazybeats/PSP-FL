@@ -53,15 +53,24 @@ static uint32_t rnd(void)
 
 static Sock s_s[JS_MAXC];
 static uint32_t s_ip[JS_MAXC];
-static struct { uint32_t ip, at; int n; } s_try[256];
+static struct { uint32_t ip, at; int n; } s_try[1024];
 
 static int allowed(uint32_t ip, uint32_t now)
 {
     int same = 0;
     for (int i = 0; i < JS_MAXC; i++) same += s_s[i] != BAD && s_ip[i] == ip;
     if (same >= PER_IP) return 0;
-    unsigned k = (ip * 2654435761u) >> 24;
-    if (s_try[k].ip != ip || now - s_try[k].at > 60000) s_try[k].ip = ip, s_try[k].at = now, s_try[k].n = 0;
+    /* look through a few places, so two addresses that share one can't wipe each other's count */
+    unsigned h = (ip * 2654435761u) >> 22;
+    int k = -1;
+    for (unsigned i = 0; i < 16 && k < 0; i++)
+        if (s_try[(h + i) & 1023].ip == ip) k = (int)((h + i) & 1023);
+    for (unsigned i = 0; i < 16 && k < 0; i++) {
+        unsigned q = (h + i) & 1023;
+        if (!s_try[q].ip || now - s_try[q].at > 60000) k = (int)q, s_try[k].ip = ip, s_try[k].n = 0;
+    }
+    if (k < 0) return 0;
+    if (!s_try[k].n || now - s_try[k].at > 60000) s_try[k].at = now, s_try[k].n = 0;
     return ++s_try[k].n <= TRIES;
 }
 
@@ -137,6 +146,7 @@ int main(int argc, char **argv)
                         int q = 32768;
                         setsockopt(s, SOL_SOCKET, SO_SNDBUF, (const char *)&q, sizeof(q));
                         s_s[c] = s, s_ip[c] = ca.sin_addr.s_addr;
+                        js_set_ip(c, s_ip[c]);
                     }
                 }
             }
@@ -161,7 +171,7 @@ int main(int argc, char **argv)
                 }
                 js_out(i, &n);
             }
-            if (js_dead(i) && !n) drop(i, now);
+            if (js_dead(i) && (!n || js_overdue(i, now))) drop(i, now);
         }
         if (now - lastPrint > 2000) {
             int rooms, players;

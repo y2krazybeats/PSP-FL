@@ -5,21 +5,24 @@
 #include <stdint.h>
 #include <string.h>
 
-#define JAM_VERSION 1
+#define JAM_VERSION 2
 #define JAM_PORT 7777
 #define JAM_SLOTS 4
 #define JAM_NAME 12
-#define JAM_CODE 5
+#define JAM_CODE 6
 #define JAM_TOKEN 8
 #define JAM_MAX_MSG 20000
+#define JAM_VAL_MAX (JAM_MAX_MSG - 64) /* one piece of a song; with its header it always fits a message both ways */
 #define JAM_BLOB_MAX (8u * 1024 * 1024)
 #define JAM_BLOB_CHUNK 1400
 
 /* PSP -> server */
-enum { JC_HELLO = 1, JC_SET, JC_READY, JC_PRES, JC_PLAY, JC_PING, JC_OFFER, JC_BDATA, JC_WANT, JC_LEAVE, JC_CHECK };
+enum { JC_HELLO = 1, JC_SET, JC_READY, JC_PRES, JC_PLAY, JC_PING, JC_OFFER, JC_BDATA, JC_WANT, JC_LEAVE, JC_CHECK, JC_LOCK, JC_KICK };
 /* server -> PSP */
 enum { JS_WELCOME = 65, JS_ERR, JS_SNAP, JS_LIVE, JS_SET, JS_ACK, JS_MEMBERS, JS_PRES, JS_PLAY, JS_PONG, JS_NEED, JS_BLOB, JS_CHECK };
-enum { JE_VERSION = 1, JE_NOROOM, JE_FULL, JE_BUSY, JE_BAD };
+enum { JE_VERSION = 1, JE_NOROOM, JE_FULL, JE_BUSY, JE_BAD, JE_LOCKED, JE_KICKED };
+/* flags of each player in JS_MEMBERS; JM_LOCKED is the room's, the same for all */
+enum { JM_USED = 1, JM_ONLINE = 2, JM_HOST = 4, JM_LOCKED = 8 };
 enum { JH_CREATE = 0, JH_JOIN, JH_RESUME };
 #define JSET_CREATE 1
 

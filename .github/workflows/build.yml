@@ -59,6 +59,7 @@ jobs:
           make -C server
           gcc -O2 -std=gnu11 -Isrc/core tests/jam_sim.c server/jam_server.c src/core/engine.c src/core/gb.c -lm -o jam_sim && ./jam_sim 30
           gcc -g -O1 -fsanitize=address,undefined -fno-sanitize-recover -std=gnu11 -Isrc/core tests/jam_fuzz.c server/jam_server.c src/core/engine.c src/core/gb.c -lm -o jam_fuzz && ./jam_fuzz 300
+          gcc -g -O1 -fsanitize=address,undefined -fno-sanitize-recover -std=gnu11 tests/jam_abuse.c server/jam_server.c -o jam_abuse && ./jam_abuse
           bash tools/jam_live.sh shots_jam
       - run: gcc -O1 -std=gnu11 -Isrc/core -Isrc/syrum -Isrc/plat -Isrc/ui tests/gb_test.c src/core/gb.c src/core/mixer.c src/core/engine.c -lm -o gb_test && ./gb_test
       - name: safety tests (tampered songs, share page code)

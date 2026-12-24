@@ -225,7 +225,7 @@ static void draw_hints(App *a, Surf *s)
     }
     if (a->overlay == OV_JAM) {
         static const char *const j0[] = { "\x1E""pick", "\x0E""ok", "\x0F""close" };
-        static const char *const j1[] = { "\x1F""pick", "\x0E""ok", "\x0F""back to the beat" };
+        static const char *const j1[] = { "\x05""pick", "\x0E""ok", "\x0F""back to the beat" };
         ui_hints(s, jam_on() ? j1 : j0, 3);
         return;
     }

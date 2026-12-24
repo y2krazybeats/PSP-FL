@@ -30,11 +30,11 @@ int main(int argc, char **argv)
     static Jam j; static Project p; static uint8_t m[JAM_MAX_MSG + 200], real[JAM_MAX_MSG + 64];
     uint8_t tok[8] = { 1 };
     for (int r = 0; r < N; r++) {
-        engine_default_project(&p); jam_init(&j, &p, &O, NULL); jam_begin(&j, (int)(rnd() % 2), "X", "ABCDE", tok); jam_connected(&j);
+        engine_default_project(&p); jam_init(&j, &p, &O, NULL); jam_begin(&j, (int)(rnd() % 2), "X", "ABCDEF", tok); jam_connected(&j);
         for (int k = 0; k < 120; k++) {
             uint32_t n = rnd() % 10 ? rnd() % 700 : rnd() % 6000; int t = 65 + (int)(rnd() % 14);
             for (uint32_t i = 0; i < n; i++) m[3 + i] = (uint8_t)rnd();
-            if (k == 0) { t = JS_WELCOME, n = 12; m[7] = 1; }
+            if (k == 0) { t = JS_WELCOME, n = 7 + JAM_CODE; m[7] = 1; }
             if (k == 1) t = JS_SNAP, n = 0;
             if (k == 20) t = JS_LIVE, n = 4;
             if (t == JS_SET || rnd() % 2) { /* a real piece with a few bytes changed */
@@ -55,9 +55,9 @@ int main(int argc, char **argv)
     for (int r = 0; r < N * 4; r++) {
         int c = js_open((uint32_t)r * 50); if (c < 0) { for (int i = 0; i < JS_MAXC; i++) js_close(i, (uint32_t)r); continue; }
         for (int k = 0; k < 30; k++) {
-            uint32_t n = rnd() % 300; int t = 1 + (int)(rnd() % 12);
+            uint32_t n = rnd() % 300; int t = 1 + (int)(rnd() % 14);
             for (uint32_t i = 0; i < n; i++) m[3 + i] = (uint8_t)rnd();
-            if (k == 0) { t = JC_HELLO, n = 3 + JAM_NAME + JAM_CODE + JAM_TOKEN + 8; m[3] = JAM_VERSION, m[4] = (uint8_t)(rnd() % 3); memcpy(m + 6 + JAM_NAME, "ABCDE", 5); }
+            if (k == 0) { t = JC_HELLO, n = 3 + JAM_NAME + JAM_CODE + JAM_TOKEN + 8; m[3] = JAM_VERSION, m[4] = (uint8_t)(rnd() % 3); memcpy(m + 6 + JAM_NAME, "ABCDEF", JAM_CODE); }
             if (t == JC_SET && n > 4) jp16(m + 3, rnd() % (JK_N + 2));
             if (t == JC_OFFER || t == JC_BDATA || t == JC_WANT) { memset(m + 3, 0, 8); m[3] = (uint8_t)(rnd() % 3); if (n < 12) n = 12; if (t == JC_OFFER) jp32(m + 11, rnd() % 5000); else jp32(m + 11, rnd() % 2 ? 0 : rnd() % 400); }
             jp16(m, n + 1), m[2] = (uint8_t)t;

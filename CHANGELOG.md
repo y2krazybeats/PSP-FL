@@ -4,7 +4,7 @@
 
 **Jam online**
 - Make a beat together over the internet, up to 4 people in different places. PSP and Vita can be in the same jam.
-- Menu > Jam online: start a jam and send the 5-letter code, or type a friend's code to join.
+- Menu > Jam online: start a jam and send the 6-letter code, or type a friend's code to join.
 - Everyone edits the same song at the same time: steps, notes, channels, mixer, playlist, automation,
   Gross Beef, Syrum, tempo. The light at the end of a channel shows where your friends are.
 - Friends don't need your sounds: samples they don't have are sent over (up to 8 MB each) into
@@ -13,7 +13,9 @@
   and solo is too.
 - If the connection drops you keep working; it reconnects by itself and your edits go in.
 - Undo only takes back your own changes.
-- Joining opens your friend's song. Yours is kept as `projects/_beforejam`.
+- Your song is kept as `projects/_beforejam` when you start or join a jam. Joining then opens your friend's.
+- The host can lock the room, or remove someone (which locks it too). Friends who drop out still get back in.
+- Only sounds from your PSPFL folder can ever be sent, and one jam can add at most 128 MB of friends' sounds.
 - Needs a jam server (`server/`, one small program), with its address in Menu > Jam online.
 
 ## v1.2.0 (in progress)

@@ -73,6 +73,27 @@ shot a07_room_full
 tap x
 wait 100
 shot a08_playing_for_all
+tap down
+wait 5
+shot a08b_lock
+tap x
+wait 40
+shot a08c_locked
+tap x
+wait 40
+tap down
+wait 3
+tap down
+wait 5
+shot a08d_friend
+tap x
+wait 5
+shot a08e_sure
+tap x
+wait 60
+shot a08f_removed
+tap x
+wait 60
 tap o
 wait 5
 hold l r 2

@@ -17,5 +17,8 @@ void js_tick(uint32_t now);
 const uint8_t *js_out(int c, uint32_t *n);
 void js_sent(int c, uint32_t n);
 int js_dead(int c);
+int js_overdue(int c, uint32_t now);
+/* who a connection comes from, for the limits per address */
+void js_set_ip(int c, uint32_t ip);
 void js_stats(int *rooms, int *players, uint32_t *bytes);
 #endif

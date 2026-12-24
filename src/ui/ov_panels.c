@@ -128,7 +128,7 @@ void kb_draw(App *a, Surf *s)
         }
 }
 
-static int max_len(int t) { return t == KB_JAMCODE ? 5 : t == KB_JAMNAME ? 12 : t == KB_PROJECT || t == KB_TRACK || t == KB_TEMPLATE || t == KB_COLLECT ? 15 : DSFL_LONG_NAME - 1; }
+static int max_len(int t) { return t == KB_JAMCODE ? 6 : t == KB_JAMNAME ? 12 : t == KB_PROJECT || t == KB_TRACK || t == KB_TEMPLATE || t == KB_COLLECT ? 15 : DSFL_LONG_NAME - 1; }
 
 void kb_input(App *a, In *in)
 {
