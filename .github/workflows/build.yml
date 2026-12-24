@@ -61,6 +61,10 @@ jobs:
           gcc -g -O1 -fsanitize=address,undefined -fno-sanitize-recover -std=gnu11 -Isrc/core tests/jam_fuzz.c server/jam_server.c src/core/engine.c src/core/gb.c -lm -o jam_fuzz && ./jam_fuzz 300
           bash tools/jam_live.sh shots_jam
       - run: gcc -O1 -std=gnu11 -Isrc/core -Isrc/syrum -Isrc/plat -Isrc/ui tests/gb_test.c src/core/gb.c src/core/mixer.c src/core/engine.c -lm -o gb_test && ./gb_test
+      - name: safety tests (tampered songs, share page code)
+        run: |
+          gcc -g -O1 -fsanitize=address,undefined -fno-sanitize-recover -std=gnu11 -w -Isrc/core -Isrc/syrum -Isrc/plat -Isrc/ui tests/security_test.c src/core/*.c src/syrum/*.c src/plat/plat_host.c -lm -o security_test && ./security_test
+          bash tests/share_test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

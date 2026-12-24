@@ -142,7 +142,8 @@ their order yourself:
 ## Share to phone
 
 SELECT > Share to phone connects the PSP to your Wi-Fi and shows a QR code. Scan it with your phone
-(on the same Wi-Fi) and you get a page with your exports and songs: tap one to save it. The PSP uses
+(on the same Wi-Fi) and you get a page with your exports and songs: tap one to save it. If you type the
+address instead, it asks for the 4-digit code on the PSP's screen (a new one every time). The PSP uses
 the first Wi-Fi connection saved in its Network Settings (△ tries the next one). Closing the window
 turns Wi-Fi off again.
 

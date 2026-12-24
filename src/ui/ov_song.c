@@ -352,8 +352,8 @@ void share_tick(App *a)
                 return;
             }
             char url[64];
-            if (plat_net_port() == 80) snprintf(url, sizeof(url), "http://%s/", s_shIp);
-            else snprintf(url, sizeof(url), "http://%s:%d/", s_shIp, plat_net_port());
+            if (plat_net_port() == 80) snprintf(url, sizeof(url), "http://%s/%s", s_shIp, share_code());
+            else snprintf(url, sizeof(url), "http://%s:%d/%s", s_shIp, plat_net_port(), share_code());
             uint8_t tmp[qrcodegen_BUFFER_LEN_FOR_VERSION(6)];
             s_qrOk = qrcodegen_encodeText(url, tmp, s_qr, qrcodegen_Ecc_MEDIUM, 1, 6, qrcodegen_Mask_AUTO, true);
             s_shState = SH_READY;
@@ -385,17 +385,19 @@ void share_draw(App *a, Surf *s)
         snprintf(b, sizeof(b), "Connected to %s", s_shNProf ? prof_name(s_shProf) : "Wi-Fi");
         ui_text_box(s, F_SMALL, tx, y, tw, 14, ui_fit(F_SMALL, b, tw), C_GREEN, AL_L);
         y += 18;
-        ui_text_box(s, F_SMALL, tx, y, tw, 14, "On your phone, on the same Wi-Fi:", C_TEXT, AL_L);
+        ui_text_box(s, F_SMALL, tx, y, tw, 14, "Scan the code on the same Wi-Fi, or type:", C_TEXT, AL_L);
         y += 16;
         if (plat_net_port() == 80) snprintf(b, sizeof(b), "http://%s", s_shIp);
         else snprintf(b, sizeof(b), "http://%s:%d", s_shIp, plat_net_port());
         gfx_fill(s, tx, y, tw, 20, C_LCD);
         ui_text_box(s, F_BODY, tx + 6, y, tw - 12, 20, ui_fit(F_BODY, b, tw - 12), C_ACCENT, AL_L);
-        y += 26;
-        ui_text_box(s, F_SMALL, tx, y, tw, 14, "Scan the code or type the address,", HEXC(0xAEB9C0), AL_L);
-        y += 14;
-        ui_text_box(s, F_SMALL, tx, y, tw, 14, "then tap a WAV or song to save it.", HEXC(0xAEB9C0), AL_L);
-        y += 20;
+        y += 24;
+        gfx_fill(s, tx, y, 52, 20, C_LCD);
+        ui_text_box(s, F_BODY, tx, y, 52, 20, share_code(), C_ACCENT, AL_C);
+        ui_text_box(s, F_SMALL, tx + 60, y, tw - 60, 20, "is the code it asks for", HEXC(0xAEB9C0), AL_L);
+        y += 28;
+        ui_text_box(s, F_SMALL, tx, y, tw, 14, "Tap a WAV or song to save it.", HEXC(0xAEB9C0), AL_L);
+        y += 18;
         if (share_files_sent()) snprintf(b, sizeof(b), "Sent %u - last: %s%s", share_files_sent(), share_last(), share_busy() ? " ..." : "");
         else snprintf(b, sizeof(b), "Waiting for your phone...");
         ui_text_box(s, F_SMALL, tx, y, tw, 14, ui_fit(F_SMALL, b, tw), HEXC(0xFFC27A), AL_L);

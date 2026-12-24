@@ -44,6 +44,16 @@
   silence encoders add at the start is trimmed, so MP3 drum hits land on the beat and loops have no
   gap. MP3s show up in the Browser and in "load folder as a kit". Decoder: minimp3 (public domain).
 
+## v1.1.1
+
+Safety fixes. Your songs, kits and settings stay as they are.
+
+- Share to phone now has a 4-digit code, new every time you open it, so other people on the same Wi-Fi can't
+  browse your songs. Scanning the QR code fills it in for you. Ten wrong codes pause the page for a minute.
+- A phone that stops responding no longer holds a place on the share page.
+- A damaged or tampered song can't make Gross Beef blast noise at full volume or break it until a restart.
+- Songs can only load sounds from inside the PSPFL folder.
+
 ## v1.1.0
 
 Everything here came from what people asked for after v1.0.

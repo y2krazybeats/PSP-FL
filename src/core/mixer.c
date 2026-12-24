@@ -325,6 +325,7 @@ static void gb_insert(Mixer *m, const Project *p, const Transport *t, int track,
         if (d < (float)g->filled - 2) {
             float rp = (float)g->w - d;
             if (rp < 0) rp += (float)g->len;
+            if (rp >= (float)g->len) rp = 0;
             uint32_t i0 = (uint32_t)rp, i1 = i0 + 1 >= g->len ? 0 : i0 + 1;
             float fr = rp - (float)i0;
             wl = 2.0f * (g->ring[2 * i0] + (g->ring[2 * i1] - g->ring[2 * i0]) * fr);
@@ -335,6 +336,7 @@ static void gb_insert(Mixer *m, const Project *p, const Transport *t, int track,
             if (g->xfOld < (float)g->filled - 2) {
                 float rp = (float)g->w - g->xfOld;
                 if (rp < 0) rp += (float)g->len;
+                if (rp >= (float)g->len) rp = 0;
                 uint32_t i0 = (uint32_t)rp;
                 ol = 2.0f * g->ring[2 * i0];
                 orr = 2.0f * g->ring[2 * i0 + 1];
@@ -344,6 +346,7 @@ static void gb_insert(Mixer *m, const Project *p, const Transport *t, int track,
             g->xf--;
         }
         g->gain += (gTarget - g->gain) * gCoef;
+        if (!(g->gain >= 0 && g->gain <= 1)) g->gain = 1; /* never let a bad value stick */
         g->mix += (mixT - g->mix) * mCoef;
         float mx = g->mix;
         L[i] = (int32_t)((float)L[i] * (1 - mx) + wl * g->gain * mx);
@@ -426,6 +429,7 @@ static void gb_master(Mixer *m, const Project *p, const Transport *t, int32_t *L
         if (d < (float)m->gbFilled - 2) {
             float rp = (float)m->gbW - d;
             if (rp < 0) rp += (float)m->gbLen;
+            if (rp >= (float)m->gbLen) rp = 0;
             uint32_t i0 = (uint32_t)rp, i1 = i0 + 1 >= m->gbLen ? 0 : i0 + 1;
             float fr = rp - (float)i0;
             wl = m->gbRing[2 * i0] + (m->gbRing[2 * i1] - m->gbRing[2 * i0]) * fr;
@@ -436,6 +440,7 @@ static void gb_master(Mixer *m, const Project *p, const Transport *t, int32_t *L
             if (m->gbXfOld < (float)m->gbFilled - 2) {
                 float rp = (float)m->gbW - m->gbXfOld;
                 if (rp < 0) rp += (float)m->gbLen;
+                if (rp >= (float)m->gbLen) rp = 0;
                 uint32_t i0 = (uint32_t)rp;
                 ol = (float)m->gbRing[2 * i0];
                 orr = (float)m->gbRing[2 * i0 + 1];
@@ -445,6 +450,7 @@ static void gb_master(Mixer *m, const Project *p, const Transport *t, int32_t *L
             m->gbXf--;
         }
         m->gbGain += (gTarget - m->gbGain) * gCoef;
+        if (!(m->gbGain >= 0 && m->gbGain <= 1)) m->gbGain = 1; /* never let a bad value stick */
         m->gbMix += (mixT - m->gbMix) * mCoef;
         float mx = m->gbMix;
         L[i] = (int32_t)((float)L[i] * (1 - mx) + wl * m->gbGain * mx);

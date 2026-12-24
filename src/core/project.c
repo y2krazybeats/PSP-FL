@@ -352,6 +352,8 @@ static void rstr(R *r, char *dst, int n)
     for (int i = 0; i < n; i++) dst[i] = (char)r8(r);
     dst[n - 1] = 0;
 }
+/* also catches "not a number", which fails every comparison */
+static float clampf(float v, float lo, float hi) { return !(v >= lo) ? lo : v > hi ? hi : v; }
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 static Project s_tmp;
@@ -446,6 +448,7 @@ static ProjectResult load_v3(Project *out, const uint8_t *b, uint32_t n)
                 Channel tmp, *ch = i < DSFL_CHANNELS ? &t->ch[i] : &tmp;
                 rstr(&c, ch->name, DSFL_NAME_MAX);
                 rstr(&c, ch->samplePath, DSFL_PATH_MAX);
+                engine_path_clean(ch->samplePath);
                 ch->vol = r8(&c) & 127;
                 ch->pan = (int8_t)clampi((int8_t)r8(&c), -64, 63);
                 ch->pitch = (int8_t)engine_clamp_pitch((int8_t)r8(&c));
@@ -619,10 +622,7 @@ static ProjectResult load_v3(Project *out, const uint8_t *b, uint32_t n)
                         v.u = r32(&c), pt.y = v.f;
                         v.u = r32(&c), pt.t = v.f;
                         pt.mode = r8(&c);
-                        if (pt.x < 0) pt.x = 0;
-                        if (pt.x > 4) pt.x = 4;
-                        if (!(pt.y >= 0)) pt.y = 0;
-                        if (pt.y > 1) pt.y = 1;
+                        pt.x = clampf(pt.x, 0, 4), pt.y = clampf(pt.y, 0, 1), pt.t = clampf(pt.t, -1, 1);
                         if (q < GB_EDIT_PTS) e->pts[q] = pt;
                     }
                     if (c.bad || e->n < 2) e->used = 0;
